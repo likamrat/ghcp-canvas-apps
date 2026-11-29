@@ -46,6 +46,8 @@ footer { margin-top: 24px; }
 .board-option-session { grid-column: 1 / -1; }
 .board-option-current, .board-option-session { color: var(--muted); font-size: .75rem; font-weight: 400; }
 .board-menu-actions { border-top: 1px solid var(--edge); padding-top: 4px; }
+.board-menu-actions button:not(.control-button) { display: flex; align-items: center; gap: 8px; }
+.board-menu-actions .glyph { width: 15px; height: 15px; }
 .board-heading { margin-block: 20px 14px; align-items: center; justify-content: space-between; }
 .board-heading > div:first-child { flex: 1 1 11rem; min-width: 0; }
 .board-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; margin-top: 5px; }
@@ -213,14 +215,13 @@ dialog textarea { display: block; resize: vertical; }
 .status-picker { display: flex; align-items: center; gap: 16px; margin-block: 8px; }
 .status-wheel {
     position: relative; flex: 0 0 min(44%, 148px);
-    aspect-ratio: 1; border-radius: 50%; clip-path: circle(50%);
-    background: conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
-    cursor: crosshair; touch-action: none;
+    aspect-ratio: 1; cursor: crosshair; touch-action: none;
 }
-.status-wheel span { position: absolute; inset: 0; transform: rotate(var(--wheel-hue)); pointer-events: none; }
-.status-wheel span::before {
-    content: ""; position: absolute; top: 5px; left: 50%; translate: -50% 0;
-    inline-size: 14px; block-size: 14px; border: 2px solid white; outline: 1px solid #222; border-radius: 50%;
+.status-wheel canvas { display: block; inline-size: 100%; block-size: 100%; clip-path: circle(50%); }
+.status-wheel span {
+    position: absolute; left: var(--wheel-x); top: var(--wheel-y); translate: -50% -50%;
+    inline-size: 14px; block-size: 14px; border: 2px solid white; outline: 1px solid #222;
+    border-radius: 50%; pointer-events: none;
 }
 .status-color-sliders { margin-top: 6px; }
 .status-color-sliders label { margin: 0; font-size: .8125rem; }
@@ -233,10 +234,19 @@ dialog textarea { display: block; resize: vertical; }
 #status-native-color { padding: 3px; cursor: pointer; }
 #status-hex { font-variant-numeric: tabular-nums; }
 .status-color-preview { margin-top: 8px; }
-#status-color-adjustments > summary { width: fit-content; padding-block: 4px; color: var(--muted); cursor: pointer; font-size: .8125rem; }
+#status-color-adjustments > summary {
+    display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 24px;
+    color: var(--muted); cursor: pointer; font-size: .8125rem; list-style: none;
+}
+#status-color-adjustments > summary::-webkit-details-marker { display: none; }
+#status-color-adjustments > summary .glyph { width: 13px; height: 13px; }
+#status-color-adjustments[open] > summary { color: var(--ink); }
 @media (forced-colors: active) { .status-wheel { display: none; } }
 .item-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 0 10px; }
 .dialog-actions { margin-top: 16px; justify-content: end; }
+button.control-button.quiet-action:not(:hover) { background: transparent; border-color: transparent; }
+button.control-button.primary-action { background: var(--selected); border-color: var(--accent); font-weight: 600; }
+button.control-button.primary-action:hover { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
 #session-picker-status { margin-top: 8px; }
 #session-field { min-width: 0; margin: 14px 0 0; padding: 0; border: 0; }
 #session-field legend { padding: 0; margin-bottom: 5px; font-weight: 600; }

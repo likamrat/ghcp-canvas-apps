@@ -41,6 +41,9 @@ const statusTip = byId("status-tip");
 const statusHex = byId("status-hex");
 const statusNativeColor = byId("status-native-color");
 const statusWheel = byId("status-wheel");
+const wheelMarker = byId("status-wheel-marker");
+const wheelSpectrum = byId("status-wheel-spectrum");
+const wheelContext = wheelSpectrum.getContext("2d", { willReadFrequently: true });
 const statusPreview = byId("status-preview");
 const colorSliders = ["status-hue", "status-saturation", "status-lightness"].map(byId);
 const validStatusColor = new RegExp(statusColorPattern);
@@ -96,7 +99,7 @@ function renderBoardMenu(selected) {
     boardMenu.querySelector(".board-menu-actions").hidden = !selected;
     byId("delete-board").hidden = !selected;
     linkSession.hidden = !selected;
-    linkSession.textContent = selected?.sessionId ? "Change linked session" : "Link Copilot session";
+    byId("board-session-action").textContent = selected?.sessionId ? "Change linked session" : "Link Copilot session";
     linkSession.dataset.tip = selected?.sessionId
         ? "Change or remove this tracker's session link. The tracker stays open."
         : "Associate this tracker with a Copilot session.";
@@ -454,18 +457,23 @@ function applyStatusColor(element, { tone, color }) {
     }
 }
 
-function renderStatusColor(hex) {
+function renderStatusColor(hex, wheelPoint) {
     statusNativeColor.value = hex;
     const { status, color } = statusDraft;
     applyStatusColor(statusPreview, { tone: status?.tone ?? "neutral", color: hex === color ? status?.color : hex });
-    statusWheel.style.setProperty("--wheel-hue", `${colorSliders[0].value}deg`);
+    const [hue, saturation, lightness] = hexToHsl(hex);
+    wheelMarker.hidden = !wheelPoint && (saturation !== 100 || lightness !== 50);
+    const radians = hue * Math.PI / 180;
+    const [x, y] = wheelPoint ?? [0.5 + 0.4 * Math.sin(radians), 0.5 - 0.4 * Math.cos(radians)];
+    statusWheel.style.setProperty("--wheel-x", `${x * 100}%`);
+    statusWheel.style.setProperty("--wheel-y", `${y * 100}%`);
 }
 
-function setStatusColor(hex) {
+function setStatusColor(hex, wheelPoint) {
     statusHex.value = hex;
     statusHex.setCustomValidity("");
     hexToHsl(hex).forEach((value, index) => { colorSliders[index].value = String(value); });
-    renderStatusColor(hex);
+    renderStatusColor(hex, wheelPoint);
 }
 
 function loadStatusDraft() {
@@ -477,7 +485,7 @@ function loadStatusDraft() {
     statusPreview.textContent = statusName.value || "Status name";
     statusTip.value = status?.tooltip ?? "";
     setStatusColor(color);
-    byId("status-save").textContent = status ? "Save changes" : "Add status";
+    byId("status-save-label").textContent = status ? "Save changes" : "Add status";
     showMessage(statusForm.querySelector(".error"), "");
 }
 
@@ -488,7 +496,11 @@ function defaultStatusColor() {
     // Sample the theme's unforced fill so the swatch represents the default tag, not its base hue.
     context.fillStyle = getComputedStyle(statusPreview).getPropertyValue("--status-fill");
     context.fillRect(0, 0, 1, 1);
-    const rgb = context.getImageData(0, 0, 1, 1).data.slice(0, 3);
+    return readPixelHex(context, 0, 0);
+}
+
+function readPixelHex(context, x, y) {
+    const rgb = context.getImageData(x, y, 1, 1).data.slice(0, 3);
     return `#${Array.from(rgb, channel => channel.toString(16).padStart(2, "0")).join("")}`;
 }
 
@@ -498,6 +510,7 @@ function openStatusManager() {
     byId("status-color-adjustments").open = false;
     loadStatusDraft();
     statusDialog.showModal();
+    paintStatusWheel();
 }
 
 function updateStatusColorFromSliders() {
@@ -507,14 +520,26 @@ function updateStatusColorFromSliders() {
     renderStatusColor(hex);
 }
 
+function paintStatusWheel(width = wheelSpectrum.getBoundingClientRect().width) {
+    const size = Math.round(width * devicePixelRatio);
+    if (!size || (wheelSpectrum.width === size && wheelSpectrum.height === size)) return;
+    wheelSpectrum.width = wheelSpectrum.height = size;
+    const gradient = wheelContext.createConicGradient(-Math.PI / 2, size / 2, size / 2);
+    ["#f00", "#ff0", "#0f0", "#0ff", "#00f", "#f0f", "#f00"].forEach((color, i) => gradient.addColorStop(i / 6, color));
+    wheelContext.fillStyle = gradient;
+    wheelContext.fillRect(0, 0, size, size);
+}
+
 function pointStatusWheel(event) {
-    const { left, top, width, height } = statusWheel.getBoundingClientRect();
-    const x = event.clientX - left - width / 2, y = event.clientY - top - height / 2;
-    if (!x && !y) return;
-    colorSliders[0].value = String((Math.atan2(x, -y) * 180 / Math.PI + 360) % 360);
-    colorSliders[1].value = "100";
-    colorSliders[2].value = "50";
-    updateStatusColorFromSliders();
+    const { left, top, width, height } = wheelSpectrum.getBoundingClientRect();
+    paintStatusWheel(width);
+    const x = (event.clientX - left) / width - 0.5;
+    const y = (event.clientY - top) / height - 0.5;
+    const scale = Math.min(1, (0.5 - 1 / wheelSpectrum.width) / Math.hypot(x, y));
+    const point = [0.5 + x * scale, 0.5 + y * scale];
+    const [pixelX, pixelY] = point.map(value => Math.floor(value * wheelSpectrum.width));
+    // Sample the bitmap the user sees, not a separately calculated hue.
+    setStatusColor(readPixelHex(wheelContext, pixelX, pixelY), point);
 }
 
 function renderRows({ all = false } = {}) {
@@ -602,7 +627,7 @@ function openName(kind) {
     const field = byId("name-input");
     byId("name-title").textContent = linking ? "Link Copilot session" : "New tracker";
     byId("name-label").textContent = "Tracker name";
-    byId("name-submit").textContent = linking ? "Save session" : "Create tracker";
+    byId("name-submit-label").textContent = linking ? "Save session" : "Create tracker";
     byId("name-field").hidden = linking;
     field.disabled = linking;
     field.value = "";
@@ -666,7 +691,7 @@ async function loadSessionPicker(request) {
 function openItem(item) {
     editing = { boardId: data.board.id, item };
     byId("item-title").textContent = item ? "Edit item" : "Add item";
-    byId("save-item").textContent = item ? "Save changes" : "Add item";
+    byId("save-item-label").textContent = item ? "Save changes" : "Add item";
     byId("remove-item").hidden = !item;
     byId("item-visibility").hidden = !item;
     byId("hide-item").checked = Boolean(item?.hidden);
@@ -786,7 +811,7 @@ function confirmDelete(board, item) {
     byId("remove-description").textContent = item
         ? `Delete "${item.title}" from this tracker? This cannot be undone.`
         : `Delete "${board.name}" and all its items, subtasks, and statuses? This cannot be undone.`;
-    byId("confirm-delete").textContent = label;
+    byId("confirm-delete-label").textContent = label;
     showMessage(removeForm.querySelector(".error"), "");
     removeDialog.showModal();
 }
@@ -961,7 +986,9 @@ sessionOptions.addEventListener("change", event => { naming.sessionId = event.ta
 byId("manage-statuses").addEventListener("click", openStatusManager);
 statusChoice.addEventListener("change", loadStatusDraft);
 statusName.addEventListener("input", () => { statusPreview.textContent = statusName.value.trim() || "Status name"; });
-statusNativeColor.addEventListener("input", () => setStatusColor(statusNativeColor.value));
+for (const event of ["input", "change"]) {
+    statusNativeColor.addEventListener(event, () => setStatusColor(statusNativeColor.value));
+}
 statusHex.addEventListener("input", () => {
     const hex = statusHex.value.trim().toLowerCase();
     const valid = validStatusColor.test(hex);
@@ -972,14 +999,15 @@ statusHex.addEventListener("input", () => {
     }
 });
 for (const input of colorSliders) input.addEventListener("input", updateStatusColorFromSliders);
-statusWheel.addEventListener("pointerdown", event => {
+wheelSpectrum.addEventListener("pointerdown", event => {
     if (event.button !== 0 || !event.isPrimary) return;
-    statusWheel.setPointerCapture(event.pointerId);
+    wheelSpectrum.setPointerCapture(event.pointerId);
     pointStatusWheel(event);
 });
-statusWheel.addEventListener("pointermove", event => {
-    if (statusWheel.hasPointerCapture(event.pointerId)) pointStatusWheel(event);
+wheelSpectrum.addEventListener("pointermove", event => {
+    if (wheelSpectrum.hasPointerCapture(event.pointerId)) pointStatusWheel(event);
 });
+new ResizeObserver(() => paintStatusWheel()).observe(wheelSpectrum);
 byId("add-item").addEventListener("click", () => openItem());
 byId("remove-item").addEventListener("click", () => confirmDelete({ id: editing.boardId }, editing.item));
 byId("refresh").addEventListener("click", () => void load({ manual: true }));

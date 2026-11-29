@@ -20,7 +20,9 @@
         <h1 class="app-wordmark" aria-label="Tracker"><span class="visually-hidden">Tracker</span>__APP_WORDMARK__</h1>
         <p class="app-tagline">See where the work stands.</p>
       </div>
-      <button id="open-browser" class="control-button" type="button">Open in browser</button>
+      <button id="open-browser" class="control-button" type="button">
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h6v6m0-6-9 9m9-1v6H5V5h6"/></svg>Open in browser
+      </button>
     </header>
     <p id="browser-status" class="browser-status" role="status" hidden></p>
 
@@ -44,8 +46,12 @@
           </div>
           <div class="board-menu-actions">
             <p class="board-group">Manage current tracker</p>
-            <button type="button" id="board-session" data-tip="Link this tracker to a Copilot session without changing trackers." hidden>Change linked session</button>
-            <button type="button" id="delete-board" class="danger" hidden>Delete tracker</button>
+            <button type="button" id="board-session" data-tip="Link this tracker to a Copilot session without changing trackers." hidden>
+              <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 13 4-4m-6 7-1 1a3 3 0 0 1-4-4l4-4a3 3 0 0 1 4 0m2 6a3 3 0 0 0 4 0l4-4a3 3 0 0 0-4-4l-1 1"/></svg><span id="board-session-action">Change linked session</span>
+            </button>
+            <button type="button" id="delete-board" class="danger" hidden>
+              <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="/ui-icons.svg#trash"/></svg>Delete tracker
+            </button>
           </div>
         </div>
       </div>
@@ -100,9 +106,11 @@
             <div id="status-filter-choices"></div>
           </fieldset>
         </div>
-        <button type="button" id="manage-statuses" class="control-button">Manage statuses</button>
+        <button type="button" id="manage-statuses" class="control-button">
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="/ui-icons.svg#edit"/></svg>Manage statuses
+        </button>
         <button type="button" id="columns-button" class="control-button" popovertarget="columns-menu">
-          Columns
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM10 5v14m5-14v14"/></svg>Columns
           <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="/ui-icons.svg#chevron"/></svg>
         </button>
         <fieldset id="columns-menu" class="board-menu" popover>
@@ -117,7 +125,9 @@
           <input id="show-hidden" type="checkbox">
           <span id="hidden-filter-label">Show hidden items</span>
         </label>
-        <button id="clear-filters" class="control-button" type="button" hidden>Clear filters</button>
+        <button id="clear-filters" class="control-button quiet-action" type="button" hidden>
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="/ui-icons.svg#reset"/></svg>Clear filters
+        </button>
       </div>
       <p id="result-count" class="visually-hidden" role="status"></p>
       <div id="table-wrap" class="table-wrap">
@@ -167,8 +177,10 @@
       </fieldset>
       <p class="error" role="alert" hidden></p>
       <div class="dialog-actions">
-        <button class="control-button" type="button" data-close>Cancel</button>
-        <button class="control-button" id="name-submit" type="submit">Save</button>
+        <button class="control-button quiet-action" type="button" data-close>Cancel</button>
+        <button class="control-button primary-action" id="name-submit" type="submit">
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="/ui-icons.svg#check"/></svg><span id="name-submit-label">Save</span>
+        </button>
       </div>
     </form>
   </dialog>
@@ -192,7 +204,9 @@
       <fieldset class="status-color-fields">
         <legend>Color</legend>
         <div class="status-picker">
-          <div id="status-wheel" class="status-wheel" aria-hidden="true"><span></span></div>
+          <div id="status-wheel" class="status-wheel" aria-hidden="true">
+            <canvas id="status-wheel-spectrum"></canvas><span id="status-wheel-marker" hidden></span>
+          </div>
           <div class="status-color-values">
             <label for="status-native-color">Color picker</label>
             <input id="status-native-color" type="color" value="#6787a9">
@@ -205,7 +219,7 @@
           </div>
         </div>
         <details id="status-color-adjustments">
-          <summary>Fine-tune color</summary>
+          <summary><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-6 0v6"/></svg>Fine-tune color</summary>
           <div class="status-color-sliders">
             <label for="status-hue">Hue</label>
             <input id="status-hue" type="range" min="0" max="360" step="0.1">
@@ -218,8 +232,10 @@
       </fieldset>
       <p class="error" role="alert" hidden></p>
       <div class="dialog-actions">
-        <button class="control-button" type="button" data-close>Cancel</button>
-        <button class="control-button" id="status-save" type="submit">Add status</button>
+        <button class="control-button quiet-action" type="button" data-close>Cancel</button>
+        <button class="control-button primary-action" id="status-save" type="submit">
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="/ui-icons.svg#check"/></svg><span id="status-save-label">Add status</span>
+        </button>
       </div>
     </form>
   </dialog>
@@ -256,9 +272,13 @@
       </div>
       <p class="error" role="alert" hidden></p>
       <div class="dialog-actions">
-        <button class="control-button danger" type="button" id="remove-item" hidden>Delete item</button>
-        <button class="control-button" type="button" data-close>Cancel</button>
-        <button class="control-button" type="submit" id="save-item">Save item</button>
+        <button class="control-button danger quiet-action" type="button" id="remove-item" hidden>
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="/ui-icons.svg#trash"/></svg>Delete item
+        </button>
+        <button class="control-button quiet-action" type="button" data-close>Cancel</button>
+        <button class="control-button primary-action" type="submit" id="save-item">
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="/ui-icons.svg#check"/></svg><span id="save-item-label">Save item</span>
+        </button>
       </div>
     </form>
   </dialog>
@@ -269,8 +289,10 @@
       <p id="remove-description"></p>
       <p class="error" role="alert" hidden></p>
       <div class="dialog-actions">
-        <button class="control-button" type="button" data-close autofocus>Cancel</button>
-        <button id="confirm-delete" class="control-button danger" type="submit">Delete item</button>
+        <button class="control-button quiet-action" type="button" data-close autofocus>Cancel</button>
+        <button id="confirm-delete" class="control-button danger" type="submit">
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="/ui-icons.svg#trash"/></svg><span id="confirm-delete-label">Delete item</span>
+        </button>
       </div>
     </form>
   </dialog>

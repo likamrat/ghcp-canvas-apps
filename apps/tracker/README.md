@@ -18,7 +18,7 @@ The bar and counts above the table show how the tracker's items are split by sta
 
 New items start at **To do** unless exactly one status is selected in the filter. By default, **In progress** and **Awaiting deployment** are yellow, **Packaged** is blue, **Verified live** and **Done** are green, and **Blocked** is red. **To do** and custom statuses without an assigned color use slate. Hover over a table status or focus it with the keyboard to see its full name and description. [See all built-in statuses](actions.md#built-in-statuses).
 
-Choose **Manage statuses** to add a status or edit an existing one. Click or drag on the wheel, open the system color picker, or enter a six-digit hex color. Use **Fine-tune color** for keyboard-accessible hue, saturation, and lightness sliders. The preview shows the exact custom color saved for the table and summary tags. You can rename a status or change its description without reassigning any items.
+Choose **Manage statuses** to add a status or edit an existing one. Click or drag on the wheel to select the color under the pointer. The swatch, hex field, and tag preview update together. You can also use the system color picker, enter a six-digit hex color, or open **Fine-tune color** for keyboard-accessible hue, saturation, and lightness sliders. **Save changes** applies the preview color to the table and summary tags. Renaming a status or changing its description doesn't reassign any items.
 
 ![Editing a status with the full color wheel, system picker, hex field, and matching tag preview](screenshot-status-editor.png)
 
