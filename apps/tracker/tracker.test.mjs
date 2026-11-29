@@ -7,6 +7,14 @@ import { DatabaseSync } from "node:sqlite";
 import { createStore } from "./store.mjs";
 import { startServer } from "./server.mjs";
 import { readCopilotSessions } from "./sessions.mjs";
+import { hexToHsl, hslToHex } from "./status-color.mjs";
+
+test("the wheel and sliders round-trip hex colors, including grayscale and the hue seam", () => {
+    for (const hex of ["#000000", "#ffffff", "#808080", "#ff0001", "#4a8b6d", "#7852a5"]) {
+        assert.equal(hslToHex(...hexToHsl(hex)), hex);
+    }
+    assert.equal(hslToHex(360, 100, 50), "#ff0000");
+});
 
 test("named boards persist and independent chats cannot overwrite a stale item", async t => {
     const directory = await mkdtemp(join(tmpdir(), "canvas-tracker-"));
@@ -116,7 +124,7 @@ test("upgrading an existing tracker adds Awaiting deployment without replacing a
         const board = upgraded.run("get_board", { boardId });
         assert.deepEqual(board.items, [item]);
         assert.equal(board.board.sessionId, null);
-        assert.equal(board.statuses.find(status => status.id === "done")?.tooltip, null);
+        assert.equal(board.statuses.find(status => status.id === "done")?.tooltip, "Work is complete.");
         const mergeIndex = board.statuses.findIndex(status => status.id === "ready-to-merge");
         assert.equal(board.statuses[mergeIndex + 1]?.id, "awaiting-deployment");
         assert.equal(upgraded.run("update_item", {
@@ -194,11 +202,55 @@ test("release statuses backfill saved trackers and preserve an existing custom s
         assert.equal(statuses.find(status => status.id === "packaged").tone, "blue");
         assert.equal(statuses.find(status => status.id === "in-progress").tone, "amber");
         assert.deepEqual(statuses.find(status => status.id === "accessibility-review"), {
-            id: "accessibility-review", label: "Awaiting Accessibility Sign-off", tone: "amber", tooltip: "Waiting for the review.",
+            id: "accessibility-review", label: "Awaiting Accessibility Sign-off", tone: "amber",
+            tooltip: "Waiting for the review.", color: null, version: 1,
         });
         const { id: freshId } = upgraded.run("create_board", { name: "Next release" });
         assert.equal(upgraded.run("get_board", { boardId: freshId }).statuses.find(status => status.id === "verified-live").tone, "green");
+        upgraded.run("update_status", { boardId, statusId: "custom-live", version: live[0].version, changes: { label: "Deployment checked" } });
     } finally { upgraded.close(); }
+    const reopened = createStore(path);
+    try {
+        const { statuses, items } = reopened.run("get_board", { boardId });
+        assert.ok(!statuses.some(status => status.id === "verified-live"));
+        assert.equal(statuses.find(status => status.id === "custom-live").label, "Deployment checked");
+        assert.equal(items[0].statusId, "custom-live");
+    } finally { reopened.close(); }
+});
+
+test("status edits persist without reassigning items, overwriting newer edits, or restoring the old default label", async t => {
+    const root = await mkdtemp(join(tmpdir(), "tracker-edit-status-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const path = join(root, "tracker.sqlite");
+    const store = createStore(path);
+    const read = (client, boardId, id) => client.run("get_board", { boardId }).statuses.find(status => status.id === id);
+    let boardId;
+    try {
+        ({ id: boardId } = store.run("create_board", { name: "Release checklist" }));
+        const { id: otherBoardId } = store.run("create_board", { name: "Other release" });
+        const { id: customId, version: customVersion } = store.run("add_status", { boardId, label: "QA review", color: "#ABCDEF" });
+        const { version } = read(store, boardId, "done");
+        store.run("add_items", { boardId, items: [{ title: "Ship package", statusId: "done" }] });
+        const key = { boardId, statusId: "done", version };
+        assert.throws(() => store.run("update_status", { ...key, changes: { label: " IN REVIEW " } }), { code: "duplicate_status" });
+        assert.throws(() => store.run("update_status", { ...key, changes: { color: "red" } }), { code: "invalid_input" });
+        assert.throws(() => store.run("update_status", { boardId: otherBoardId, statusId: customId, version: customVersion,
+            changes: { label: "Wrong board" } }), { code: "status_not_found" });
+        const shipped = store.run("update_status", { ...key, changes: { label: "Shipped", color: "#5B34A1", tooltip: "" } });
+        assert.deepEqual(shipped, { id: "done", label: "Shipped", tone: "green", color: "#5b34a1", tooltip: "", version: version + 1 });
+        assert.throws(() => store.run("update_status", { ...key, changes: { label: "Stale edit" } }), { code: "status_changed" });
+        assert.equal(read(store, otherBoardId, "done").label, "Done");
+        const custom = store.run("update_status", { boardId, statusId: customId, version: customVersion, changes: { tooltip: "QA is reviewing it." } });
+        assert.equal(custom.color, "#abcdef");
+        assert.equal(custom.tooltip, "QA is reviewing it.");
+    } finally { store.close(); }
+    const reopened = createStore(path);
+    try {
+        const board = reopened.run("get_board", { boardId });
+        assert.equal(board.items[0].statusId, "done");
+        assert.equal(read(reopened, boardId, "done").label, "Shipped");
+        assert.ok(!board.statuses.some(status => status.label === "Done"));
+    } finally { reopened.close(); }
 });
 
 test("item visibility is reversible, persists across views, and rejects stale edits", async t => {

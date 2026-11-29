@@ -1,4 +1,5 @@
 import { createRefreshCycle } from "./refresh.mjs";
+import { hexToHsl, hslToHex, statusColorPattern } from "./status-color.mjs";
 
 const byId = id => document.getElementById(id);
 const token = document.querySelector('meta[name="tracker-token"]').content;
@@ -32,11 +33,22 @@ const sessionOptions = byId("session-options");
 const itemDialog = byId("item-dialog");
 const removeDialog = byId("remove-dialog");
 const nameForm = byId("name-form");
+const statusDialog = byId("status-dialog");
+const statusForm = byId("status-form");
+const statusChoice = byId("status-choice");
+const statusName = byId("status-name");
+const statusTip = byId("status-tip");
+const statusHex = byId("status-hex");
+const statusNativeColor = byId("status-native-color");
+const statusWheel = byId("status-wheel");
+const statusPreview = byId("status-preview");
+const colorSliders = ["status-hue", "status-saturation", "status-lightness"].map(byId);
+const validStatusColor = new RegExp(statusColorPattern);
 const itemForm = byId("item-form");
 const removeForm = byId("remove-form");
 let preferredId = pageUrl.searchParams.get("board");
 let boards = [], data = null, snapshot = "", revision = 0, reading = false, saving = false;
-let naming, editing, deleting;
+let naming, editing, deleting, statusDraft;
 const autoRefresh = byId("auto-refresh");
 const refreshCycle = createRefreshCycle({
     refresh() {
@@ -47,17 +59,6 @@ const refreshCycle = createRefreshCycle({
         void load();
     },
 });
-
-const statusTips = new Map([
-    ["todo", "Work has not started."],
-    ["in-progress", "Work is underway."],
-    ["in-review", "Work is ready for feedback or is being reviewed."],
-    ["ready-to-merge", "Review is complete and the change is ready to merge."],
-    ["awaiting-deployment", "The change is merged, but is not live in the target environment yet."],
-    ["blocked", "Work cannot continue until a blocker is resolved."],
-    ["paused", "Work is intentionally on hold."],
-    ["done", "Work is complete."],
-]);
 
 async function post(path, input) {
     const response = await fetch(path, {
@@ -341,18 +342,21 @@ function row(item, status, { parent, contextOnly = false, showSubtasksColumn, su
     state.hidden = hiddenColumns.has("status");
     const badge = document.createElement("span");
     badge.className = "status status-tag status-tone";
-    badge.dataset.tone = status.tone;
+    applyStatusColor(badge, status);
     badge.textContent = status.label;
-    const tip = status.tooltip || statusTips.get(status.id) || "A custom status for this tracker.";
-    badge.dataset.tip = `${status.label}: ${tip}`;
+    const tip = status.tooltip;
+    badge.dataset.tip = tip ? `${status.label}: ${tip}` : status.label;
     badge.tabIndex = 0;
     badge.dataset.focus = `status-${item.id}`;
-    const description = document.createElement("span");
-    description.id = `status-description-${item.id}`;
-    description.hidden = true;
-    description.textContent = tip;
-    badge.setAttribute("aria-describedby", description.id);
-    state.append(badge, description);
+    state.append(badge);
+    if (tip) {
+        const description = document.createElement("span");
+        description.id = `status-description-${item.id}`;
+        description.hidden = true;
+        description.textContent = tip;
+        badge.setAttribute("aria-describedby", description.id);
+        state.append(description);
+    }
     const note = document.createElement("td");
     note.className = "wide-note item-note";
     renderNote(note, item, "wide");
@@ -394,7 +398,7 @@ function renderStatusSummary(items) {
     const counts = new Map();
     for (const { statusId } of items) counts.set(statusId, (counts.get(statusId) ?? 0) + 1);
     const entries = data.statuses.filter(({ id }) => counts.has(id))
-        .map(({ id, label, tone }) => ({ id, label, tone, count: counts.get(id) }));
+        .map(({ id, label, tone, color }) => ({ id, label, tone, color, count: counts.get(id) }));
     const nextSnapshot = JSON.stringify(entries);
     let focused;
     if (nextSnapshot !== statusSummarySnapshot) {
@@ -415,17 +419,17 @@ function renderStatusSummary(items) {
 function renderStatusTags(entries) {
     const segments = document.createDocumentFragment();
     const labels = document.createDocumentFragment();
-    for (const { id, label, tone, count } of entries) {
+    for (const { id, label, tone, color, count } of entries) {
         const segment = document.createElement("span");
         segment.className = "status-tone";
-        segment.dataset.tone = tone;
+        applyStatusColor(segment, { tone, color });
         segment.style.flexGrow = String(count);
         segments.append(segment);
         const entry = document.createElement("li");
         const button = document.createElement("button");
         button.type = "button";
         button.className = "status-filter-tag status-tag status-tone";
-        button.dataset.tone = tone;
+        applyStatusColor(button, { tone, color });
         button.dataset.statusId = id;
         const number = document.createElement("strong");
         number.textContent = String(count);
@@ -435,6 +439,64 @@ function renderStatusTags(entries) {
     }
     byId("status-distribution").replaceChildren(segments);
     statusCounts.replaceChildren(labels);
+}
+
+function applyStatusColor(element, { tone, color }) {
+    element.dataset.tone = tone;
+    const custom = Boolean(color && validStatusColor.test(color));
+    element.classList.toggle("custom-status-color", custom);
+    if (custom) element.style.setProperty("--status-hue", color);
+    else element.style.removeProperty("--status-hue");
+}
+
+function renderStatusColor(hex) {
+    statusNativeColor.value = hex;
+    const { status, color } = statusDraft;
+    applyStatusColor(statusPreview, { tone: status?.tone ?? "neutral", color: hex === color ? status?.color : hex });
+    statusWheel.style.setProperty("--wheel-hue", `${colorSliders[0].value}deg`);
+    statusWheel.style.setProperty("--wheel-color", hex);
+}
+
+function setStatusColor(hex) {
+    statusHex.value = hex;
+    statusHex.setCustomValidity("");
+    hexToHsl(hex).forEach((value, index) => { colorSliders[index].value = String(value); });
+    renderStatusColor(hex);
+}
+
+function loadStatusDraft() {
+    const status = data.statuses.find(({ id }) => id === statusChoice.value);
+    applyStatusColor(statusPreview, { tone: status?.tone ?? "neutral", color: status?.color });
+    const color = getComputedStyle(statusPreview).getPropertyValue("--status-hue").trim();
+    statusDraft = { boardId: data.board.id, status, color };
+    statusName.value = status?.label ?? "";
+    statusPreview.textContent = statusName.value || "Status name";
+    statusTip.value = status?.tooltip ?? "";
+    setStatusColor(color);
+    byId("status-save").textContent = status ? "Save changes" : "Add status";
+    showMessage(statusForm.querySelector(".error"), "");
+}
+
+function openStatusManager() {
+    if (!data) return;
+    setOptions(statusChoice, [["", "New status"], ...data.statuses.map(({ id, label }) => [id, label])], "");
+    loadStatusDraft();
+    statusDialog.showModal();
+}
+
+function updateStatusColorFromSliders() {
+    const hex = hslToHex(...colorSliders.map(input => input.valueAsNumber));
+    statusHex.value = hex;
+    statusHex.setCustomValidity("");
+    renderStatusColor(hex);
+}
+
+function pointStatusWheel(event) {
+    const { left, top, width, height } = statusWheel.getBoundingClientRect();
+    const x = event.clientX - left - width / 2, y = event.clientY - top - height / 2;
+    if (!x && !y) return;
+    colorSliders[0].value = String((Math.atan2(x, -y) * 180 / Math.PI + 360) % 360);
+    updateStatusColorFromSliders();
 }
 
 function renderRows({ all = false } = {}) {
@@ -515,33 +577,24 @@ function renderRows({ all = false } = {}) {
 
 function openName(kind) {
     const board = data?.board;
-    const creating = kind === "board";
     const linking = kind === "session";
     const linked = linking ? board?.sessionId ?? "" : "";
     naming = { kind, boardId: board?.id, sessionId: linked, sessions: [{ id: "", label: "No session linked" }] };
     if (linked) naming.sessions.push({ id: linked, label: board.sessionName });
-    const hasSessionField = creating || linking;
     const field = byId("name-input");
-    const statusTip = byId("status-tip");
-    byId("status-tip-field").hidden = kind !== "status";
-    statusTip.disabled = kind !== "status";
-    statusTip.value = "";
-    byId("name-title").textContent = linking ? "Link Copilot session" : creating ? "New tracker" : "Add status";
-    byId("name-label").textContent = creating ? "Tracker name" : "Status label";
-    byId("name-submit").textContent = linking ? "Save session" : creating ? "Create tracker" : "Add status";
+    byId("name-title").textContent = linking ? "Link Copilot session" : "New tracker";
+    byId("name-label").textContent = "Tracker name";
+    byId("name-submit").textContent = linking ? "Save session" : "Create tracker";
     byId("name-field").hidden = linking;
     field.disabled = linking;
     field.value = "";
-    field.maxLength = creating ? 100 : 32;
-    field.placeholder = creating ? "e.g. Release readiness" : "e.g. Awaiting sign-off";
-    byId("session-field").hidden = !hasSessionField;
+    field.maxLength = 100;
+    field.placeholder = "e.g. Release readiness";
     sessionSearch.value = "";
     showMessage(byId("session-picker-status"), "");
     showMessage(nameForm.querySelector(".error"), "");
-    if (hasSessionField) {
-        renderSessionOptions();
-        void loadSessionPicker(naming);
-    }
+    renderSessionOptions();
+    void loadSessionPicker(naming);
     nameDialog.showModal();
 }
 
@@ -621,6 +674,7 @@ function setSaving(form, value) {
     refreshCycle.setBusy(reading || saving);
     form.setAttribute("aria-busy", String(value));
     for (const button of form.querySelectorAll("button")) button.disabled = value;
+    if (form === statusForm) statusChoice.disabled = value;
 }
 
 async function submit(form, run, message) {
@@ -649,14 +703,33 @@ nameForm.addEventListener("submit", event => {
         if (kind === "board") {
             const created = await action("create_board", { name: label, sessionId });
             preferredId = created.id;
-        } else if (kind === "session") {
-            if (sessionId !== (data.board.sessionId ?? "")) await action("set_board_session", { boardId, sessionId });
         } else {
-            const tooltip = byId("status-tip").value.trim();
-            await action("add_status", { boardId, label, ...(tooltip ? { tooltip } : {}) });
+            if (sessionId !== (data.board.sessionId ?? "")) await action("set_board_session", { boardId, sessionId });
         }
         nameDialog.close();
-    }, kind === "board" ? "Tracker created." : kind === "session" ? "Session saved." : "Status added.");
+    }, kind === "board" ? "Tracker created." : "Session saved.");
+});
+
+statusForm.addEventListener("submit", event => {
+    event.preventDefault();
+    const { boardId, status, color } = statusDraft;
+    const label = statusName.value.trim();
+    const tooltip = statusTip.value.trim();
+    const hex = statusHex.value.trim().toLowerCase();
+    const changes = {
+        ...(label !== status?.label ? { label } : {}),
+        ...(tooltip !== (status?.tooltip ?? "") ? { tooltip } : {}),
+        ...(hex !== color ? { color: hex } : {}),
+    };
+    if (status && !Object.keys(changes).length) {
+        statusDialog.close();
+        return;
+    }
+    void submit(statusForm, async () => {
+        if (status) await action("update_status", { boardId, statusId: status.id, version: status.version, changes });
+        else await action("add_status", { boardId, ...changes });
+        statusDialog.close();
+    }, status ? "Status updated." : "Status added.");
 });
 
 itemForm.addEventListener("submit", event => {
@@ -700,7 +773,7 @@ function confirmDelete(board, item) {
     removeDialog.showModal();
 }
 
-for (const dialog of [nameDialog, itemDialog, removeDialog]) {
+for (const dialog of [nameDialog, statusDialog, itemDialog, removeDialog]) {
     dialog.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
     dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
 }
@@ -867,7 +940,28 @@ new ResizeObserver(([entry]) => {
 }).observe(tableWrap);
 sessionSearch.addEventListener("input", renderSessionOptions);
 sessionOptions.addEventListener("change", event => { naming.sessionId = event.target.value; });
-byId("add-status").addEventListener("click", () => openName("status"));
+byId("manage-statuses").addEventListener("click", openStatusManager);
+statusChoice.addEventListener("change", loadStatusDraft);
+statusName.addEventListener("input", () => { statusPreview.textContent = statusName.value.trim() || "Status name"; });
+statusNativeColor.addEventListener("input", () => setStatusColor(statusNativeColor.value));
+statusHex.addEventListener("input", () => {
+    const hex = statusHex.value.trim().toLowerCase();
+    const valid = validStatusColor.test(hex);
+    statusHex.setCustomValidity(valid ? "" : "Enter a color like #6787a9.");
+    if (valid) {
+        hexToHsl(hex).forEach((value, index) => { colorSliders[index].value = String(value); });
+        renderStatusColor(hex);
+    }
+});
+for (const input of colorSliders) input.addEventListener("input", updateStatusColorFromSliders);
+statusWheel.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    statusWheel.setPointerCapture(event.pointerId);
+    pointStatusWheel(event);
+});
+statusWheel.addEventListener("pointermove", event => {
+    if (statusWheel.hasPointerCapture(event.pointerId)) pointStatusWheel(event);
+});
 byId("add-item").addEventListener("click", () => openItem());
 byId("remove-item").addEventListener("click", () => confirmDelete({ id: editing.boardId }, editing.item));
 byId("refresh").addEventListener("click", () => void load({ manual: true }));

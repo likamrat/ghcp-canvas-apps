@@ -16,7 +16,11 @@ Choose **Add item** or select an item's title to edit it. Items can have an owne
 
 The bar and counts above the table show how the tracker's items are split by status. The summary counts top-level items, not subtasks. Search and status filters only change the table. Hidden items count only while **Show hidden items** is on.
 
-New items start at **To do** unless exactly one status is selected in the filter. The table and summary use the same tinted tags with neutral text in light and dark themes. **In progress** and **Awaiting deployment** are yellow, **Packaged** is blue, **Verified live** and **Done** are green, and **Blocked** is red. **To do** and custom statuses without an assigned color use slate. Hover over a status in the table or focus it with the keyboard to see the full label and what it means. Use **Add status** for a custom label and an optional tip. [See all statuses](actions.md#built-in-statuses).
+New items start at **To do** unless exactly one status is selected in the filter. By default, **In progress** and **Awaiting deployment** are yellow, **Packaged** is blue, **Verified live** and **Done** are green, and **Blocked** is red. **To do** and custom statuses without an assigned color use slate. Hover over a table status or focus it with the keyboard to see its full name and description. [See all built-in statuses](actions.md#built-in-statuses).
+
+Choose **Manage statuses** to add a status or edit an existing one. Pick a hue on the wheel, adjust saturation and lightness, open the system color picker, or enter a six-digit hex color. The preview shows the tint used in the table and summary. You can rename a status or change its description without reassigning any items.
+
+![Editing a status with the hue wheel, sliders, system color picker, hex field, and tag preview](screenshot-status-editor.png)
 
 To add a subtask, pick a parent in **Add under**. Subtasks start collapsed. Use the count in the **Subtasks** column to open them. **Expand all** appears when more than one item has subtasks or when the **Subtasks** column is hidden. If a subtask matches a search or filter, its parent appears without expanding. Each subtask has its own status.
 

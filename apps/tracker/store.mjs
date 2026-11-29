@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { readCopilotSessions } from "./sessions.mjs";
+import { statusColorPattern } from "./status-color.mjs";
 
 const text = (maxLength, minLength = 1) => ({ type: "string", minLength, maxLength });
 const object = (properties, required = Object.keys(properties)) =>
@@ -16,6 +17,7 @@ const version = { type: "integer", minimum: 1 };
 const boardKey = object({ boardId });
 const fields = { title: text(160), statusId: text(64), owner: text(100, 0), note: text(2000, 0), url: text(2048, 0) };
 const itemKey = { boardId, itemId, version };
+const statusFields = { label: text(32), tooltip: text(200, 0), color: { ...text(7, 7), pattern: statusColorPattern } };
 export const openSchema = { ...object({ boardId, boardName }, []), maxProperties: 1 };
 export const actions = {
     list_boards: ["Find named trackers saved on this computer.", object({})],
@@ -27,9 +29,12 @@ export const actions = {
     get_board: ["Read a tracker's summary items, status IDs, and current item versions. Set includeDetails to true only when drill-down is needed.", object({
         boardId, includeDetails: { type: "boolean" },
     }, ["boardId"])],
-    add_status: ["Add a filterable status to this tracker, optionally with a hover tip explaining when to use it.", object({
-        boardId, label: text(32), tooltip: text(200, 0),
+    add_status: ["Add a filterable status with an optional hover tip and #RRGGBB color.", object({
+        boardId, ...statusFields,
     }, ["boardId", "label"])],
+    update_status: ["Edit a status without changing its ID. Use the version from get_board and send only changed fields. An empty tooltip clears the description.", object({
+        boardId, statusId: text(64), version, changes: { ...object(statusFields, []), minProperties: 1 },
+    })],
     add_items: ["Add work items at summary level by default. Supply parentId only for an explicitly wanted detail under a summary item. Use status IDs from get_board.", object({
         boardId,
         items: { type: "array", minItems: 1, maxItems: 50, items: object({ ...fields, parentId: itemId }, ["title"]) },
@@ -41,13 +46,16 @@ export const actions = {
 };
 
 const defaults = [
-    ["todo", "To do", "neutral"], ["in-progress", "In progress", "amber"],
-    ["in-review", "In review", "purple"],
+    ["todo", "To do", "neutral", "Work has not started."],
+    ["in-progress", "In progress", "amber", "Work is underway."],
+    ["in-review", "In review", "purple", "Work is ready for feedback or is being reviewed."],
     ["packaged", "Packaged", "blue", "A package was built and checked. That does not mean it was merged or deployed."],
-    ["ready-to-merge", "Ready to merge", "teal"],
-    ["awaiting-deployment", "Awaiting deployment", "amber"],
+    ["ready-to-merge", "Ready to merge", "teal", "Review is complete and the change is ready to merge."],
+    ["awaiting-deployment", "Awaiting deployment", "amber", "The change is merged, but is not live in the target environment yet."],
     ["verified-live", "Verified live", "green", "The deployment was verified in the target environment."],
-    ["blocked", "Blocked", "red"], ["paused", "Paused", "amber"], ["done", "Done", "green"],
+    ["blocked", "Blocked", "red", "Work cannot continue until a blocker is resolved."],
+    ["paused", "Paused", "amber", "Work is intentionally on hold."],
+    ["done", "Done", "green", "Work is complete."],
 ];
 
 export class TrackerError extends Error {
@@ -89,6 +97,7 @@ function validate(schema, value, field = "Input") {
             if (trimmed.length < schema.minLength || value.length > schema.maxLength || trimmed.includes("\0")) {
                 invalid(`${field} must be between ${schema.minLength} and ${schema.maxLength} characters without null characters.`);
             }
+            if (schema.pattern && !new RegExp(schema.pattern).test(trimmed)) invalid(`${field} must be a #RRGGBB hex color.`);
             return trimmed;
         }
         case "integer":
@@ -103,16 +112,16 @@ function validate(schema, value, field = "Input") {
 }
 
 const nameKey = (name) => name.normalize("NFC").toLowerCase();
-const defaultStatuses = new Map(defaults.map(([, label, tone, tooltip], index) =>
-    [nameKey(label), { tone, tooltip, index }]));
+const defaultsById = new Map(defaults.map(([id, , tone, tooltip], index) => [id, { id, tone, tooltip, index }]));
+const defaultStatuses = new Map(defaults.map(([id, label]) => [nameKey(label), defaultsById.get(id)]));
 
 function builtInStatus(status) {
-    return defaultStatuses.get(nameKey(status.label));
+    return defaultsById.get(status.defaultId ?? status.id) ?? defaultStatuses.get(nameKey(status.label));
 }
 
-function statusPresentation(status) {
+function statusPresentation({ defaultId, ...status }) {
     const label = nameKey(status.label);
-    const builtin = defaultStatuses.get(label);
+    const builtin = builtInStatus({ ...status, defaultId });
     const waitingForAccessibility = label === "awaiting accessibility" || label === "awaiting accessibility sign-off";
     return {
         ...status,
@@ -181,14 +190,17 @@ export function createStore(path = join(
         if (!boardColumns.some(column => column.name === "sessionId")) {
             db.exec("ALTER TABLE boards ADD COLUMN sessionId TEXT; ALTER TABLE boards ADD COLUMN sessionName TEXT");
         }
-        if (!db.prepare("PRAGMA table_info(statuses)").all().some(column => column.name === "tooltip")) {
-            db.exec("ALTER TABLE statuses ADD COLUMN tooltip TEXT");
+        const statusColumns = new Set(db.prepare("PRAGMA table_info(statuses)").all().map(({ name }) => name));
+        for (const [name, definition] of [["tooltip", "TEXT"], ["color", "TEXT"], ["defaultId", "TEXT"], ["version", "INTEGER NOT NULL DEFAULT 1"]]) {
+            if (!statusColumns.has(name)) db.exec(`ALTER TABLE statuses ADD COLUMN ${name} ${definition}`);
         }
         const backfillStatus = db.prepare(`
             INSERT INTO statuses (boardId, id, label, labelKey, tone, tooltip)
-            SELECT id, ?, ?, ?, ?, ? FROM boards WHERE true ON CONFLICT DO NOTHING
+            SELECT b.id, ?, ?, ?, ?, ? FROM boards b
+            WHERE NOT EXISTS (SELECT 1 FROM statuses s WHERE s.boardId = b.id AND s.defaultId = ?)
+            ON CONFLICT DO NOTHING
         `);
-        for (const [id, label, tone, tooltip = null] of defaults) backfillStatus.run(id, label, nameKey(label), tone, tooltip);
+        for (const [id, label, tone, tooltip] of defaults) backfillStatus.run(id, label, nameKey(label), tone, tooltip, id);
     });
 
     function sessions() {
@@ -221,6 +233,7 @@ export function createStore(path = join(
     }
 
     const insertStatus = db.prepare("INSERT INTO statuses (boardId, id, label, labelKey, tone, tooltip) VALUES (?, ?, ?, ?, ?, ?)");
+    const readStatus = db.prepare("SELECT id, label, tone, tooltip, color, defaultId, version FROM statuses WHERE boardId = ? AND id = ?");
     const listBoards = db.prepare("SELECT id, name, sessionId, sessionName FROM boards ORDER BY name COLLATE NOCASE, id");
     const readItem = db.prepare("SELECT * FROM items WHERE id = ?");
     const formatItem = (item) => ({ ...item, hidden: Boolean(item.hidden) });
@@ -283,7 +296,7 @@ export function createStore(path = join(
                 case "get_board":
                     return transaction("BEGIN", () => ({
                         board: requireBoard(input.boardId),
-                        statuses: db.prepare("SELECT id, label, tone, tooltip FROM statuses WHERE boardId = ? ORDER BY rowid").all(input.boardId)
+                        statuses: db.prepare("SELECT id, label, tone, tooltip, color, defaultId, version FROM statuses WHERE boardId = ? ORDER BY rowid").all(input.boardId)
                             .sort((a, b) => (builtInStatus(a)?.index ?? defaults.length) - (builtInStatus(b)?.index ?? defaults.length))
                             .map(statusPresentation),
                         items: db.prepare(input.includeDetails
@@ -291,15 +304,33 @@ export function createStore(path = join(
                             : "SELECT * FROM items WHERE boardId = ? AND parentId IS NULL ORDER BY rowid").all(input.boardId).map(formatItem),
                     }));
                 case "add_status": {
-                    const { boardId, label, tooltip } = input;
+                    const { boardId, label, tooltip, color } = input;
                     requireBoard(boardId);
                     const id = randomUUID();
-                    const result = db.prepare(`INSERT INTO statuses (boardId, id, label, labelKey, tone, tooltip)
-                        VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(boardId, labelKey) DO NOTHING`)
-                        .run(boardId, id, label, nameKey(label), "neutral", tooltip || null);
+                    const result = db.prepare(`INSERT INTO statuses (boardId, id, label, labelKey, tone, tooltip, color)
+                        VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(boardId, labelKey) DO NOTHING`)
+                        .run(boardId, id, label, nameKey(label), "neutral", tooltip ?? null, color?.toLowerCase() ?? null);
                     if (!result.changes) throw new TrackerError("duplicate_status", "That status already exists on this tracker.", 409);
-                    return statusPresentation({ id, label, tone: "neutral", tooltip: tooltip || null });
+                    return statusPresentation(readStatus.get(boardId, id));
                 }
+                case "update_status":
+                    return transaction("BEGIN IMMEDIATE", () => {
+                        const { boardId, statusId, version, changes } = input;
+                        requireBoard(boardId);
+                        const status = readStatus.get(boardId, statusId);
+                        if (!status) throw new TrackerError("status_not_found", "That status is not on this tracker.", 404);
+                        if (status.version !== version) throw new TrackerError("status_changed", "This status changed in another view. Reopen Manage statuses and try again.", 409);
+                        const label = changes.label ?? status.label;
+                        const key = nameKey(label);
+                        if (db.prepare("SELECT 1 FROM statuses WHERE boardId = ? AND labelKey = ? AND id <> ?").get(boardId, key, statusId)) {
+                            throw new TrackerError("duplicate_status", "That status already exists on this tracker.", 409);
+                        }
+                        db.prepare(`UPDATE statuses SET label = ?, labelKey = ?, tone = ?, tooltip = ?, color = ?, defaultId = ?, version = version + 1
+                            WHERE boardId = ? AND id = ?`).run(label, key, statusPresentation(status).tone,
+                            changes.tooltip ?? status.tooltip, changes.color?.toLowerCase() ?? status.color,
+                            builtInStatus(status)?.id ?? null, boardId, statusId);
+                        return statusPresentation(readStatus.get(boardId, statusId));
+                    });
                 case "add_items":
                     return transaction("BEGIN IMMEDIATE", () => {
                         const { boardId, items } = input;

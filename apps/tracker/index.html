@@ -100,7 +100,7 @@
             <div id="status-filter-choices"></div>
           </fieldset>
         </div>
-        <button type="button" id="add-status" class="control-button">Add status</button>
+        <button type="button" id="manage-statuses" class="control-button">Manage statuses</button>
         <button type="button" id="columns-button" class="control-button" popovertarget="columns-menu">
           Columns
           <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="/ui-icons.svg#chevron"/></svg>
@@ -158,11 +158,6 @@
         <label for="name-input" id="name-label"></label>
         <input id="name-input" required>
       </div>
-      <div id="status-tip-field" hidden>
-        <label for="status-tip">Hover tip <span>(optional)</span></label>
-        <p id="status-tip-help" class="muted">Explain what this status means or when to use it. This text appears when someone hovers over or focuses the status in the table.</p>
-        <textarea id="status-tip" name="tooltip" rows="2" maxlength="200" aria-describedby="status-tip-help" placeholder="e.g. Waiting for the final sign-off." disabled></textarea>
-      </div>
       <fieldset id="session-field" hidden>
         <legend>Copilot session <span>(optional)</span></legend>
         <label for="session-search" class="visually-hidden">Search Copilot sessions</label>
@@ -174,6 +169,54 @@
       <div class="dialog-actions">
         <button class="control-button" type="button" data-close>Cancel</button>
         <button class="control-button" id="name-submit" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="status-dialog" aria-labelledby="status-title">
+    <form id="status-form">
+      <h2 id="status-title">Manage statuses</h2>
+      <div class="select-field">
+        <label for="status-choice">Status to edit</label>
+        <select id="status-choice"></select>
+      </div>
+      <label for="status-name">Name</label>
+      <input id="status-name" maxlength="32" required placeholder="e.g. Awaiting sign-off">
+      <label for="status-tip">Description <span>(optional)</span></label>
+      <textarea id="status-tip" rows="2" maxlength="200" aria-describedby="status-tip-help"></textarea>
+      <p id="status-tip-help" class="muted">Shown when someone hovers over or focuses the status in the table.</p>
+      <fieldset class="status-color-fields">
+        <legend>Color</legend>
+        <div class="status-picker">
+          <div id="status-wheel" class="status-wheel" aria-hidden="true"><span></span></div>
+          <div class="status-color-sliders">
+            <label for="status-hue">Hue</label>
+            <input id="status-hue" type="range" min="0" max="360" step="0.1">
+            <label for="status-saturation">Saturation</label>
+            <input id="status-saturation" type="range" min="0" max="100" step="0.1">
+            <label for="status-lightness">Lightness</label>
+            <input id="status-lightness" type="range" min="0" max="100" step="0.1">
+          </div>
+        </div>
+        <div class="status-color-values">
+          <div>
+            <label for="status-native-color">Color picker</label>
+            <input id="status-native-color" type="color" value="#6787a9">
+          </div>
+          <div>
+            <label for="status-hex">Hex</label>
+            <input id="status-hex" type="text" maxlength="7" spellcheck="false" autocomplete="off" required>
+          </div>
+          <div class="status-color-preview">
+            <p class="muted">Preview</p>
+            <span id="status-preview" class="status status-tag status-tone">Status name</span>
+          </div>
+        </div>
+      </fieldset>
+      <p class="error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="control-button" type="button" data-close>Cancel</button>
+        <button class="control-button" id="status-save" type="submit">Add status</button>
       </div>
     </form>
   </dialog>
