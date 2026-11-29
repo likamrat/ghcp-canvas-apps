@@ -507,7 +507,6 @@ function readPixelHex(context, x, y) {
 function openStatusManager() {
     if (!data) return;
     setOptions(statusChoice, [["", "New status"], ...data.statuses.map(({ id, label }) => [id, label])], "");
-    byId("status-color-adjustments").open = false;
     loadStatusDraft();
     statusDialog.showModal();
     paintStatusWheel();

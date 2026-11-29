@@ -204,31 +204,36 @@
       <fieldset class="status-color-fields">
         <legend>Color</legend>
         <div class="status-picker">
-          <div id="status-wheel" class="status-wheel" aria-hidden="true">
-            <canvas id="status-wheel-spectrum"></canvas><span id="status-wheel-marker" hidden></span>
-          </div>
-          <div class="status-color-values">
-            <label for="status-native-color">Color picker</label>
-            <input id="status-native-color" type="color" value="#6787a9">
-            <label for="status-hex">Hex</label>
-            <input id="status-hex" type="text" maxlength="7" spellcheck="false" autocomplete="off" required>
+          <div class="status-color-display">
+            <div id="status-wheel" class="status-wheel" aria-hidden="true">
+              <canvas id="status-wheel-spectrum"></canvas><span id="status-wheel-marker" hidden></span>
+            </div>
             <div class="status-color-preview">
               <p class="muted">Tag preview</p>
               <span id="status-preview" class="status status-tag status-tone">Status name</span>
             </div>
           </div>
-        </div>
-        <details id="status-color-adjustments">
-          <summary><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-6 0v6"/></svg>Fine-tune color</summary>
-          <div class="status-color-sliders">
-            <label for="status-hue">Hue</label>
-            <input id="status-hue" type="range" min="0" max="360" step="0.1">
-            <label for="status-saturation">Saturation</label>
-            <input id="status-saturation" type="range" min="0" max="100" step="0.1">
-            <label for="status-lightness">Lightness</label>
-            <input id="status-lightness" type="range" min="0" max="100" step="0.1">
+          <div>
+            <div class="status-color-values">
+              <div>
+                <label for="status-native-color">Color picker</label>
+                <input id="status-native-color" type="color" value="#6787a9">
+              </div>
+              <div>
+                <label for="status-hex">Hex</label>
+                <input id="status-hex" type="text" maxlength="7" spellcheck="false" autocomplete="off" required>
+              </div>
+            </div>
+            <div class="status-color-sliders">
+              <label for="status-hue">Hue</label>
+              <input id="status-hue" type="range" min="0" max="360" step="0.1">
+              <label for="status-saturation">Saturation</label>
+              <input id="status-saturation" type="range" min="0" max="100" step="0.1">
+              <label for="status-lightness">Lightness</label>
+              <input id="status-lightness" type="range" min="0" max="100" step="0.1">
+            </div>
           </div>
-        </details>
+        </div>
       </fieldset>
       <p class="error" role="alert" hidden></p>
       <div class="dialog-actions">
