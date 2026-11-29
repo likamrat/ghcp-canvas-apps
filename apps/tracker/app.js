@@ -1,5 +1,5 @@
 import { createRefreshCycle } from "./refresh.mjs";
-import { hexToHsl, hslToHex, statusColorPattern } from "./status-color.mjs";
+import { hexToHsl, hslToHex, statusColorPattern, statusTextColor } from "./status-color.mjs";
 
 const byId = id => document.getElementById(id);
 const token = document.querySelector('meta[name="tracker-token"]').content;
@@ -445,8 +445,13 @@ function applyStatusColor(element, { tone, color }) {
     element.dataset.tone = tone;
     const custom = Boolean(color && validStatusColor.test(color));
     element.classList.toggle("custom-status-color", custom);
-    if (custom) element.style.setProperty("--status-hue", color);
-    else element.style.removeProperty("--status-hue");
+    if (custom) {
+        element.style.setProperty("--status-hue", color);
+        element.style.setProperty("--status-ink", statusTextColor(color));
+    } else {
+        element.style.removeProperty("--status-hue");
+        element.style.removeProperty("--status-ink");
+    }
 }
 
 function renderStatusColor(hex) {
@@ -454,7 +459,6 @@ function renderStatusColor(hex) {
     const { status, color } = statusDraft;
     applyStatusColor(statusPreview, { tone: status?.tone ?? "neutral", color: hex === color ? status?.color : hex });
     statusWheel.style.setProperty("--wheel-hue", `${colorSliders[0].value}deg`);
-    statusWheel.style.setProperty("--wheel-color", hex);
 }
 
 function setStatusColor(hex) {
@@ -467,7 +471,7 @@ function setStatusColor(hex) {
 function loadStatusDraft() {
     const status = data.statuses.find(({ id }) => id === statusChoice.value);
     applyStatusColor(statusPreview, { tone: status?.tone ?? "neutral", color: status?.color });
-    const color = getComputedStyle(statusPreview).getPropertyValue("--status-hue").trim();
+    const color = status?.color ?? defaultStatusColor();
     statusDraft = { boardId: data.board.id, status, color };
     statusName.value = status?.label ?? "";
     statusPreview.textContent = statusName.value || "Status name";
@@ -477,9 +481,21 @@ function loadStatusDraft() {
     showMessage(statusForm.querySelector(".error"), "");
 }
 
+function defaultStatusColor() {
+    const pixel = document.createElement("canvas");
+    pixel.width = pixel.height = 1;
+    const context = pixel.getContext("2d");
+    // Sample the theme's unforced fill so the swatch represents the default tag, not its base hue.
+    context.fillStyle = getComputedStyle(statusPreview).getPropertyValue("--status-fill");
+    context.fillRect(0, 0, 1, 1);
+    const rgb = context.getImageData(0, 0, 1, 1).data.slice(0, 3);
+    return `#${Array.from(rgb, channel => channel.toString(16).padStart(2, "0")).join("")}`;
+}
+
 function openStatusManager() {
     if (!data) return;
     setOptions(statusChoice, [["", "New status"], ...data.statuses.map(({ id, label }) => [id, label])], "");
+    byId("status-color-adjustments").open = false;
     loadStatusDraft();
     statusDialog.showModal();
 }
@@ -496,6 +512,8 @@ function pointStatusWheel(event) {
     const x = event.clientX - left - width / 2, y = event.clientY - top - height / 2;
     if (!x && !y) return;
     colorSliders[0].value = String((Math.atan2(x, -y) * 180 / Math.PI + 360) % 360);
+    colorSliders[1].value = "100";
+    colorSliders[2].value = "50";
     updateStatusColorFromSliders();
 }
 

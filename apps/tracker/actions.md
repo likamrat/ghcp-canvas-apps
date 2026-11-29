@@ -34,4 +34,6 @@ Open the `work-tracker` canvas with `boardName` or `boardId`. Omit both to open 
 
 Use the IDs from `get_board`, even after a status is renamed. A custom status that matches a built-in label keeps its ID and any custom tip, and uses the built-in tint unless it has an explicit color. Hover or keyboard focus reveals the tip without changing the tint.
 
+An explicit `color` is used as the tag fill. Tracker chooses a contrasting text color.
+
 Custom statuses named **Awaiting accessibility** or **Awaiting accessibility sign-off** use the same yellow as **In progress** and **Awaiting deployment**. Tracker does not add either accessibility status by default.

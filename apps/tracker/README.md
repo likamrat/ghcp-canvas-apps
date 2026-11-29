@@ -18,9 +18,9 @@ The bar and counts above the table show how the tracker's items are split by sta
 
 New items start at **To do** unless exactly one status is selected in the filter. By default, **In progress** and **Awaiting deployment** are yellow, **Packaged** is blue, **Verified live** and **Done** are green, and **Blocked** is red. **To do** and custom statuses without an assigned color use slate. Hover over a table status or focus it with the keyboard to see its full name and description. [See all built-in statuses](actions.md#built-in-statuses).
 
-Choose **Manage statuses** to add a status or edit an existing one. Pick a hue on the wheel, adjust saturation and lightness, open the system color picker, or enter a six-digit hex color. The preview shows the tint used in the table and summary. You can rename a status or change its description without reassigning any items.
+Choose **Manage statuses** to add a status or edit an existing one. Click or drag on the wheel, open the system color picker, or enter a six-digit hex color. Use **Fine-tune color** for keyboard-accessible hue, saturation, and lightness sliders. The preview shows the exact custom color saved for the table and summary tags. You can rename a status or change its description without reassigning any items.
 
-![Editing a status with the hue wheel, sliders, system color picker, hex field, and tag preview](screenshot-status-editor.png)
+![Editing a status with the full color wheel, system picker, hex field, and matching tag preview](screenshot-status-editor.png)
 
 To add a subtask, pick a parent in **Add under**. Subtasks start collapsed. Use the count in the **Subtasks** column to open them. **Expand all** appears when more than one item has subtasks or when the **Subtasks** column is hidden. If a subtask matches a search or filter, its parent appears without expanding. Each subtask has its own status.
 

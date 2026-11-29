@@ -176,19 +176,36 @@
   <dialog id="status-dialog" aria-labelledby="status-title">
     <form id="status-form">
       <h2 id="status-title">Manage statuses</h2>
-      <div class="select-field">
-        <label for="status-choice">Status to edit</label>
-        <select id="status-choice"></select>
+      <div class="item-fields">
+        <div class="select-field">
+          <label for="status-choice">Status to edit</label>
+          <select id="status-choice"></select>
+        </div>
+        <div>
+          <label for="status-name">Name</label>
+          <input id="status-name" maxlength="32" required placeholder="e.g. Awaiting sign-off">
+        </div>
       </div>
-      <label for="status-name">Name</label>
-      <input id="status-name" maxlength="32" required placeholder="e.g. Awaiting sign-off">
       <label for="status-tip">Description <span>(optional)</span></label>
       <textarea id="status-tip" rows="2" maxlength="200" aria-describedby="status-tip-help"></textarea>
-      <p id="status-tip-help" class="muted">Shown when someone hovers over or focuses the status in the table.</p>
+      <p id="status-tip-help" class="muted">Shown on hover or keyboard focus in the table.</p>
       <fieldset class="status-color-fields">
         <legend>Color</legend>
         <div class="status-picker">
           <div id="status-wheel" class="status-wheel" aria-hidden="true"><span></span></div>
+          <div class="status-color-values">
+            <label for="status-native-color">Color picker</label>
+            <input id="status-native-color" type="color" value="#6787a9">
+            <label for="status-hex">Hex</label>
+            <input id="status-hex" type="text" maxlength="7" spellcheck="false" autocomplete="off" required>
+            <div class="status-color-preview">
+              <p class="muted">Tag preview</p>
+              <span id="status-preview" class="status status-tag status-tone">Status name</span>
+            </div>
+          </div>
+        </div>
+        <details id="status-color-adjustments">
+          <summary>Fine-tune color</summary>
           <div class="status-color-sliders">
             <label for="status-hue">Hue</label>
             <input id="status-hue" type="range" min="0" max="360" step="0.1">
@@ -197,21 +214,7 @@
             <label for="status-lightness">Lightness</label>
             <input id="status-lightness" type="range" min="0" max="100" step="0.1">
           </div>
-        </div>
-        <div class="status-color-values">
-          <div>
-            <label for="status-native-color">Color picker</label>
-            <input id="status-native-color" type="color" value="#6787a9">
-          </div>
-          <div>
-            <label for="status-hex">Hex</label>
-            <input id="status-hex" type="text" maxlength="7" spellcheck="false" autocomplete="off" required>
-          </div>
-          <div class="status-color-preview">
-            <p class="muted">Preview</p>
-            <span id="status-preview" class="status status-tag status-tone">Status name</span>
-          </div>
-        </div>
+        </details>
       </fieldset>
       <p class="error" role="alert" hidden></p>
       <div class="dialog-actions">

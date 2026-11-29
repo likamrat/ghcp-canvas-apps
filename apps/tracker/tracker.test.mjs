@@ -7,13 +7,20 @@ import { DatabaseSync } from "node:sqlite";
 import { createStore } from "./store.mjs";
 import { startServer } from "./server.mjs";
 import { readCopilotSessions } from "./sessions.mjs";
-import { hexToHsl, hslToHex } from "./status-color.mjs";
+import { hexToHsl, hslToHex, statusTextColor } from "./status-color.mjs";
 
 test("the wheel and sliders round-trip hex colors, including grayscale and the hue seam", () => {
     for (const hex of ["#000000", "#ffffff", "#808080", "#ff0001", "#4a8b6d", "#7852a5"]) {
         assert.equal(hslToHex(...hexToHsl(hex)), hex);
     }
     assert.equal(hslToHex(360, 100, 50), "#ff0000");
+});
+
+test("custom status tags choose the higher-contrast text against the exact saved color", () => {
+    assert.equal(statusTextColor("#ffff00"), "#000");
+    assert.equal(statusTextColor("#0000ff"), "#fff");
+    assert.equal(statusTextColor("#767676"), "#000");
+    assert.equal(statusTextColor("#757575"), "#fff");
 });
 
 test("named boards persist and independent chats cannot overwrite a stale item", async t => {
