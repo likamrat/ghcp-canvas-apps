@@ -18,9 +18,11 @@ The bar and counts above the table show how the tracker's items are split by sta
 
 New items start at **To do** unless exactly one status is selected in the filter. By default, **In progress** and **Awaiting deployment** are yellow, **Packaged** is blue, **Verified live** and **Done** are green, and **Blocked** is red. **To do** and custom statuses without an assigned color use slate. Hover over a table status or focus it with the keyboard to see its full name and description. [See all built-in statuses](actions.md#built-in-statuses).
 
-Choose **Manage statuses** to add a status or edit an existing one. Click or drag on the wheel to select the color under the pointer. The swatch, hex field, and tag preview update together. You can also use the system color picker, enter a six-digit hex color, or adjust the hue, saturation, and lightness sliders. **Save changes** applies the preview color to the table and summary tags. Renaming a status or changing its description doesn't reassign any items.
+Choose **Manage statuses** to add or edit statuses. Changes to names, descriptions, and colors stay in the dialog as you switch between statuses. Choose **Save changes** once to apply all pending edits, or **Cancel** to discard them.
 
-![Editing a status with the color wheel, tag preview, swatch, hex field, and sliders in one section](screenshot-status-editor.png)
+Click or drag on the wheel to select the color under the pointer. The swatch, hex field, and tag preview update together. You can also use the system color picker, enter a six-digit hex color, or adjust the hue, saturation, and lightness sliders. Saved colors appear in the table and summary tags. Renaming a status or changing its description doesn't reassign any items.
+
+![Status editor with color controls, a tag preview, and two unsaved statuses ready to save together](screenshot-status-editor.png)
 
 To add a subtask, pick a parent in **Add under**. Subtasks start collapsed. Use the count in the **Subtasks** column to open them. **Expand all** appears when more than one item has subtasks or when the **Subtasks** column is hidden. If a subtask matches a search or filter, its parent appears without expanding. Each subtask has its own status.
 

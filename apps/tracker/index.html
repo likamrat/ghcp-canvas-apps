@@ -186,7 +186,7 @@
   </dialog>
 
   <dialog id="status-dialog" aria-labelledby="status-title">
-    <form id="status-form">
+    <form id="status-form" novalidate>
       <h2 id="status-title">Manage statuses</h2>
       <div class="item-fields">
         <div class="select-field">
@@ -237,9 +237,10 @@
       </fieldset>
       <p class="error" role="alert" hidden></p>
       <div class="dialog-actions">
+        <p id="status-pending" class="muted" role="status"></p>
         <button class="control-button quiet-action" type="button" data-close>Cancel</button>
         <button class="control-button primary-action" id="status-save" type="submit">
-          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="/ui-icons.svg#check"/></svg><span id="status-save-label">Add status</span>
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="/ui-icons.svg#check"/></svg><span id="status-save-label">Save changes</span>
         </button>
       </div>
     </form>

@@ -51,7 +51,7 @@ const itemForm = byId("item-form");
 const removeForm = byId("remove-form");
 let preferredId = pageUrl.searchParams.get("board");
 let boards = [], data = null, snapshot = "", revision = 0, reading = false, saving = false;
-let naming, editing, deleting, statusDraft;
+let naming, editing, deleting, statusEditor, statusDraft;
 const autoRefresh = byId("auto-refresh");
 const refreshCycle = createRefreshCycle({
     refresh() {
@@ -460,6 +460,7 @@ function applyStatusColor(element, { tone, color }) {
 function renderStatusColor(hex, wheelPoint) {
     statusNativeColor.value = hex;
     const { status, color } = statusDraft;
+    statusDraft.wheelPoint = wheelPoint;
     applyStatusColor(statusPreview, { tone: status?.tone ?? "neutral", color: hex === color ? status?.color : hex });
     const [hue, saturation, lightness] = hexToHsl(hex);
     wheelMarker.hidden = !wheelPoint && (saturation !== 100 || lightness !== 50);
@@ -472,21 +473,76 @@ function renderStatusColor(hex, wheelPoint) {
 function setStatusColor(hex, wheelPoint) {
     statusHex.value = hex;
     statusHex.setCustomValidity("");
+    statusHex.removeAttribute("aria-invalid");
     hexToHsl(hex).forEach((value, index) => { colorSliders[index].value = String(value); });
     renderStatusColor(hex, wheelPoint);
 }
 
 function loadStatusDraft() {
-    const status = data.statuses.find(({ id }) => id === statusChoice.value);
-    applyStatusColor(statusPreview, { tone: status?.tone ?? "neutral", color: status?.color });
-    const color = status?.color ?? defaultStatusColor();
-    statusDraft = { boardId: data.board.id, status, color };
-    statusName.value = status?.label ?? "";
-    statusPreview.textContent = statusName.value || "Status name";
-    statusTip.value = status?.tooltip ?? "";
-    setStatusColor(color);
-    byId("status-save-label").textContent = status ? "Save changes" : "Add status";
-    showMessage(statusForm.querySelector(".error"), "");
+    const id = statusChoice.value;
+    statusDraft = statusEditor.drafts.get(id);
+    if (!statusDraft) {
+        const status = statusEditor.statuses.find(entry => entry.id === id);
+        applyStatusColor(statusPreview, { tone: status?.tone ?? "neutral", color: status?.color });
+        const color = status?.color ?? defaultStatusColor();
+        statusDraft = { id, status, color };
+        statusName.value = status?.label ?? "";
+        statusTip.value = status?.tooltip ?? "";
+        setStatusColor(color);
+    } else {
+        const { label, tooltip, hex, swatch, sliders, wheelPoint } = statusDraft;
+        statusName.value = label;
+        statusTip.value = tooltip;
+        statusHex.value = hex;
+        colorSliders.forEach((input, index) => { input.value = sliders[index]; });
+        renderStatusColor(swatch, wheelPoint);
+    }
+    statusName.setCustomValidity("");
+    statusName.removeAttribute("aria-invalid");
+    syncStatusHexValidity();
+    statusHex.removeAttribute("aria-invalid");
+    statusPreview.textContent = statusName.value.trim() || "Status name";
+    captureStatusDraft();
+}
+
+function statusChanges(draft) {
+    const { status, color } = draft;
+    const label = draft.label.trim();
+    const tooltip = draft.tooltip.trim();
+    const hex = draft.hex.trim().toLowerCase();
+    return {
+        ...(label !== (status?.label ?? "") ? { label } : {}),
+        ...(tooltip !== (status?.tooltip ?? "") ? { tooltip } : {}),
+        ...(hex !== color ? { color: hex } : {}),
+    };
+}
+
+function captureStatusDraft() {
+    Object.assign(statusDraft, {
+        label: statusName.value, tooltip: statusTip.value, hex: statusHex.value,
+        swatch: statusNativeColor.value, sliders: colorSliders.map(input => input.value),
+    });
+    const { id, status } = statusDraft;
+    const dirty = Object.keys(statusChanges(statusDraft)).length > 0;
+    if (dirty) statusEditor.drafts.set(id, statusDraft);
+    else statusEditor.drafts.delete(id);
+
+    const option = [...statusChoice.options].find(option => option.value === id);
+    const label = status?.label ?? "New status";
+    const optionText = dirty ? `${label} (unsaved)` : label;
+    if (option.textContent !== optionText) option.textContent = optionText;
+    const count = statusEditor.drafts.size;
+    const pending = count ? `${count} unsaved ${count === 1 ? "status" : "statuses"}` : "";
+    const announcement = byId("status-pending");
+    if (announcement.textContent !== pending) announcement.textContent = pending;
+    byId("status-save-label").textContent = count === 1 && statusEditor.drafts.has("") ? "Add status" : "Save changes";
+}
+
+function syncStatusHexValidity() {
+    const hex = statusHex.value.trim().toLowerCase();
+    statusHex.setCustomValidity(validStatusColor.test(hex) ? "" : "Enter a color like #6787a9.");
+    if (statusHex.validity.valid) statusHex.removeAttribute("aria-invalid");
+    return hex;
 }
 
 function defaultStatusColor() {
@@ -506,7 +562,9 @@ function readPixelHex(context, x, y) {
 
 function openStatusManager() {
     if (!data) return;
-    setOptions(statusChoice, [["", "New status"], ...data.statuses.map(({ id, label }) => [id, label])], "");
+    statusEditor = { boardId: data.board.id, statuses: data.statuses, drafts: new Map() };
+    setOptions(statusChoice, [["", "New status"], ...statusEditor.statuses.map(({ id, label }) => [id, label])], "");
+    showMessage(statusForm.querySelector(".error"), "");
     loadStatusDraft();
     statusDialog.showModal();
     paintStatusWheel();
@@ -516,6 +574,7 @@ function updateStatusColorFromSliders() {
     const hex = hslToHex(...colorSliders.map(input => input.valueAsNumber));
     statusHex.value = hex;
     statusHex.setCustomValidity("");
+    statusHex.removeAttribute("aria-invalid");
     renderStatusColor(hex);
 }
 
@@ -539,6 +598,7 @@ function pointStatusWheel(event) {
     const [pixelX, pixelY] = point.map(value => Math.floor(value * wheelSpectrum.width));
     // Sample the bitmap the user sees, not a separately calculated hue.
     setStatusColor(readPixelHex(wheelContext, pixelX, pixelY), point);
+    captureStatusDraft();
 }
 
 function renderRows({ all = false } = {}) {
@@ -716,7 +776,9 @@ function setSaving(form, value) {
     refreshCycle.setBusy(reading || saving);
     form.setAttribute("aria-busy", String(value));
     for (const button of form.querySelectorAll("button")) button.disabled = value;
-    if (form === statusForm) statusChoice.disabled = value;
+    if (form === statusForm) {
+        for (const field of form.querySelectorAll("input, textarea, select")) field.disabled = value;
+    }
 }
 
 async function submit(form, run, message) {
@@ -754,24 +816,40 @@ nameForm.addEventListener("submit", event => {
 
 statusForm.addEventListener("submit", event => {
     event.preventDefault();
-    const { boardId, status, color } = statusDraft;
-    const label = statusName.value.trim();
-    const tooltip = statusTip.value.trim();
-    const hex = statusHex.value.trim().toLowerCase();
-    const changes = {
-        ...(label !== status?.label ? { label } : {}),
-        ...(tooltip !== (status?.tooltip ?? "") ? { tooltip } : {}),
-        ...(hex !== color ? { color: hex } : {}),
-    };
-    if (status && !Object.keys(changes).length) {
-        statusDialog.close();
+    if (saving) return;
+    captureStatusDraft();
+    const { boardId, drafts } = statusEditor;
+    for (const draft of drafts.values()) {
+        const invalidName = !draft.label.trim();
+        if (!invalidName && validStatusColor.test(draft.hex.trim())) continue;
+        statusChoice.value = draft.id;
+        loadStatusDraft();
+        const invalidField = invalidName ? statusName : statusHex;
+        if (invalidName) statusName.setCustomValidity("Enter a status name.");
+        invalidField.setAttribute("aria-invalid", "true");
+        invalidField.reportValidity();
         return;
     }
+    if (!drafts.size) {
+        if (statusDraft.status) statusDialog.close();
+        else {
+            statusName.setCustomValidity("Enter a status name.");
+            statusName.setAttribute("aria-invalid", "true");
+            statusName.reportValidity();
+        }
+        return;
+    }
+    const updates = [];
+    let newStatus;
+    for (const draft of drafts.values()) {
+        const changes = statusChanges(draft);
+        if (draft.status) updates.push({ statusId: draft.id, version: draft.status.version, changes });
+        else newStatus = changes;
+    }
     void submit(statusForm, async () => {
-        if (status) await action("update_status", { boardId, statusId: status.id, version: status.version, changes });
-        else await action("add_status", { boardId, ...changes });
+        await action("save_statuses", { boardId, ...(updates.length ? { updates } : {}), ...(newStatus ? { newStatus } : {}) });
         statusDialog.close();
-    }, status ? "Status updated." : "Status added.");
+    }, drafts.size === 1 ? (newStatus ? "Status added." : "Status updated.") : `${drafts.size} statuses saved.`);
 });
 
 itemForm.addEventListener("submit", event => {
@@ -983,28 +1061,36 @@ new ResizeObserver(([entry]) => {
 sessionSearch.addEventListener("input", renderSessionOptions);
 sessionOptions.addEventListener("change", event => { naming.sessionId = event.target.value; });
 byId("manage-statuses").addEventListener("click", openStatusManager);
-statusChoice.addEventListener("change", loadStatusDraft);
-statusName.addEventListener("input", () => { statusPreview.textContent = statusName.value.trim() || "Status name"; });
-for (const event of ["input", "change"]) {
-    statusNativeColor.addEventListener(event, () => setStatusColor(statusNativeColor.value));
-}
+statusChoice.addEventListener("change", () => {
+    captureStatusDraft();
+    loadStatusDraft();
+});
+statusName.addEventListener("input", () => {
+    statusName.setCustomValidity("");
+    statusName.removeAttribute("aria-invalid");
+    statusPreview.textContent = statusName.value.trim() || "Status name";
+});
+statusNativeColor.addEventListener("input", () => setStatusColor(statusNativeColor.value));
+statusNativeColor.addEventListener("change", () => {
+    setStatusColor(statusNativeColor.value);
+    captureStatusDraft();
+});
 statusHex.addEventListener("input", () => {
-    const hex = statusHex.value.trim().toLowerCase();
-    const valid = validStatusColor.test(hex);
-    statusHex.setCustomValidity(valid ? "" : "Enter a color like #6787a9.");
-    if (valid) {
+    const hex = syncStatusHexValidity();
+    if (statusHex.validity.valid) {
         hexToHsl(hex).forEach((value, index) => { colorSliders[index].value = String(value); });
         renderStatusColor(hex);
     }
 });
 for (const input of colorSliders) input.addEventListener("input", updateStatusColorFromSliders);
+statusForm.addEventListener("input", captureStatusDraft);
 wheelSpectrum.addEventListener("pointerdown", event => {
-    if (event.button !== 0 || !event.isPrimary) return;
+    if (saving || event.button !== 0 || !event.isPrimary) return;
     wheelSpectrum.setPointerCapture(event.pointerId);
     pointStatusWheel(event);
 });
 wheelSpectrum.addEventListener("pointermove", event => {
-    if (wheelSpectrum.hasPointerCapture(event.pointerId)) pointStatusWheel(event);
+    if (!saving && wheelSpectrum.hasPointerCapture(event.pointerId)) pointStatusWheel(event);
 });
 new ResizeObserver(() => paintStatusWheel()).observe(wheelSpectrum);
 byId("add-item").addEventListener("click", () => openItem());

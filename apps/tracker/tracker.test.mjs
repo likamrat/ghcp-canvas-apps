@@ -260,6 +260,37 @@ test("status edits persist without reassigning items, overwriting newer edits, o
     } finally { reopened.close(); }
 });
 
+test("saving pending statuses commits the whole batch or none of it", t => {
+    const store = createStore(":memory:");
+    t.after(() => store.close());
+    const { id: boardId } = store.run("create_board", { name: "Release checklist" });
+    const list = () => store.run("get_board", { boardId }).statuses;
+    const find = id => list().find(status => status.id === id);
+    const edit = (statusId, changes) => ({ statusId, version: find(statusId).version, changes });
+    const reviewing = edit("in-review", { label: "In progress", color: "#4271b5", tooltip: "Check the release evidence." });
+    const progressing = edit("in-progress", { label: "In review", color: "#d99b18" });
+    const newStatus = { label: "Ready to ship", color: "#42a071" };
+    const save = input => store.run("save_statuses", { boardId, ...input });
+
+    store.run("update_status", { boardId, ...edit("in-progress", { tooltip: "Build underway." }) });
+    assert.throws(() => save({ updates: [reviewing, progressing], newStatus }), { code: "status_changed" });
+    assert.equal(find("in-review").label, "In review");
+    assert.equal(find("in-review").color, null);
+    assert.ok(!list().some(status => status.label === newStatus.label));
+
+    const refreshed = edit("in-progress", progressing.changes);
+    assert.throws(() => save({ updates: [reviewing, refreshed], newStatus: { label: "DONE" } }), { code: "duplicate_status" });
+    assert.equal(find("in-review").version, reviewing.version);
+    assert.equal(find("in-progress").label, "In progress");
+
+    const { statuses } = save({ updates: [reviewing, refreshed], newStatus });
+    assert.deepEqual(statuses.map(({ label, color }) => [label, color]), [
+        ["In progress", "#4271b5"], ["In review", "#d99b18"], ["Ready to ship", "#42a071"],
+    ]);
+    assert.equal(find("in-review").tooltip, reviewing.changes.tooltip);
+    assert.equal(find("in-progress").tooltip, "Build underway.");
+});
+
 test("item visibility is reversible, persists across views, and rejects stale edits", async t => {
     const root = await mkdtemp(join(tmpdir(), "tracker-visibility-"));
     const first = createStore(join(root, "tracker.sqlite"));

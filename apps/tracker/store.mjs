@@ -18,6 +18,7 @@ const boardKey = object({ boardId });
 const fields = { title: text(160), statusId: text(64), owner: text(100, 0), note: text(2000, 0), url: text(2048, 0) };
 const itemKey = { boardId, itemId, version };
 const statusFields = { label: text(32), tooltip: text(200, 0), color: { ...text(7, 7), pattern: statusColorPattern } };
+const statusUpdate = { statusId: text(64), version, changes: { ...object(statusFields, []), minProperties: 1 } };
 export const openSchema = { ...object({ boardId, boardName }, []), maxProperties: 1 };
 export const actions = {
     list_boards: ["Find named trackers saved on this computer.", object({})],
@@ -33,8 +34,16 @@ export const actions = {
         boardId, ...statusFields,
     }, ["boardId", "label"])],
     update_status: ["Edit a status without changing its ID. Use the version from get_board and send only changed fields. An empty tooltip clears the description.", object({
-        boardId, statusId: text(64), version, changes: { ...object(statusFields, []), minProperties: 1 },
+        boardId, ...statusUpdate,
     })],
+    save_statuses: ["Save multiple status edits and optionally one new status in one transaction. Each edit uses the version from get_board. A conflict rejects the entire save.", {
+        ...object({
+            boardId,
+            updates: { type: "array", minItems: 1, items: object(statusUpdate) },
+            newStatus: object(statusFields, ["label"]),
+        }, ["boardId"]),
+        minProperties: 2,
+    }],
     add_items: ["Add work items at summary level by default. Supply parentId only for an explicitly wanted detail under a summary item. Use status IDs from get_board.", object({
         boardId,
         items: { type: "array", minItems: 1, maxItems: 50, items: object({ ...fields, parentId: itemId }, ["title"]) },
@@ -240,6 +249,62 @@ export function createStore(path = join(
     const changed = () => new TrackerError("item_changed",
         "This item changed or was removed in another chat. Reopen it before trying again.", 409);
 
+    function addStatus(boardId, { label, tooltip, color }) {
+        const id = randomUUID();
+        const result = db.prepare(`INSERT INTO statuses (boardId, id, label, labelKey, tone, tooltip, color)
+            VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(boardId, labelKey) DO NOTHING`)
+            .run(boardId, id, label, nameKey(label), "neutral", tooltip ?? null, color?.toLowerCase() ?? null);
+        if (!result.changes) throw duplicateStatus(label);
+        return statusPresentation(readStatus.get(boardId, id));
+    }
+
+    function duplicateStatus(label) {
+        return new TrackerError("duplicate_status", `A status named "${label}" already exists on this tracker.`, 409);
+    }
+
+    function saveStatuses(boardId, updates = [], newStatus) {
+        return transaction("BEGIN IMMEDIATE", () => {
+            requireBoard(boardId);
+            const edits = new Map();
+            for (const { statusId, version, changes } of updates) {
+                if (edits.has(statusId)) invalid("Include each status only once.");
+                const status = readStatus.get(boardId, statusId);
+                if (!status) throw new TrackerError("status_not_found", "That status is not on this tracker.", 404);
+                if (status.version !== version) {
+                    throw new TrackerError("status_changed", `"${status.label}" changed in another view. No status changes were saved. Reopen Manage statuses to edit the latest version.`, 409);
+                }
+                edits.set(statusId, { status, changes });
+            }
+            const labels = new Set();
+            const finalLabels = db.prepare("SELECT id, label FROM statuses WHERE boardId = ?").all(boardId)
+                .map(({ id, label }) => edits.get(id)?.changes.label ?? label);
+            if (newStatus) finalLabels.push(newStatus.label);
+            for (const label of finalLabels) {
+                const key = nameKey(label);
+                if (labels.has(key)) throw duplicateStatus(label);
+                labels.add(key);
+            }
+
+            // Free renamed keys before writing the final names, so valid renames can swap names.
+            const reserveKey = db.prepare("UPDATE statuses SET labelKey = char(0) || id WHERE boardId = ? AND id = ?");
+            for (const [id, { status, changes }] of edits) {
+                if (changes.label && nameKey(changes.label) !== nameKey(status.label)) reserveKey.run(boardId, id);
+            }
+            const update = db.prepare(`UPDATE statuses SET label = ?, labelKey = ?, tone = ?, tooltip = ?, color = ?, defaultId = ?, version = version + 1
+                WHERE boardId = ? AND id = ?`);
+            const statuses = [];
+            for (const [id, { status, changes }] of edits) {
+                const label = changes.label ?? status.label;
+                update.run(label, nameKey(label), statusPresentation(status).tone,
+                    changes.tooltip ?? status.tooltip, changes.color?.toLowerCase() ?? status.color,
+                    builtInStatus(status)?.id ?? null, boardId, id);
+                statuses.push(statusPresentation(readStatus.get(boardId, id)));
+            }
+            if (newStatus) statuses.push(addStatus(boardId, newStatus));
+            return { statuses };
+        });
+    }
+
     return {
         close: () => db.close(),
         deleteBoard(raw) {
@@ -304,33 +369,15 @@ export function createStore(path = join(
                             : "SELECT * FROM items WHERE boardId = ? AND parentId IS NULL ORDER BY rowid").all(input.boardId).map(formatItem),
                     }));
                 case "add_status": {
-                    const { boardId, label, tooltip, color } = input;
-                    requireBoard(boardId);
-                    const id = randomUUID();
-                    const result = db.prepare(`INSERT INTO statuses (boardId, id, label, labelKey, tone, tooltip, color)
-                        VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(boardId, labelKey) DO NOTHING`)
-                        .run(boardId, id, label, nameKey(label), "neutral", tooltip ?? null, color?.toLowerCase() ?? null);
-                    if (!result.changes) throw new TrackerError("duplicate_status", "That status already exists on this tracker.", 409);
-                    return statusPresentation(readStatus.get(boardId, id));
+                    const { boardId, ...newStatus } = input;
+                    return saveStatuses(boardId, [], newStatus).statuses[0];
                 }
-                case "update_status":
-                    return transaction("BEGIN IMMEDIATE", () => {
-                        const { boardId, statusId, version, changes } = input;
-                        requireBoard(boardId);
-                        const status = readStatus.get(boardId, statusId);
-                        if (!status) throw new TrackerError("status_not_found", "That status is not on this tracker.", 404);
-                        if (status.version !== version) throw new TrackerError("status_changed", "This status changed in another view. Reopen Manage statuses and try again.", 409);
-                        const label = changes.label ?? status.label;
-                        const key = nameKey(label);
-                        if (db.prepare("SELECT 1 FROM statuses WHERE boardId = ? AND labelKey = ? AND id <> ?").get(boardId, key, statusId)) {
-                            throw new TrackerError("duplicate_status", "That status already exists on this tracker.", 409);
-                        }
-                        db.prepare(`UPDATE statuses SET label = ?, labelKey = ?, tone = ?, tooltip = ?, color = ?, defaultId = ?, version = version + 1
-                            WHERE boardId = ? AND id = ?`).run(label, key, statusPresentation(status).tone,
-                            changes.tooltip ?? status.tooltip, changes.color?.toLowerCase() ?? status.color,
-                            builtInStatus(status)?.id ?? null, boardId, statusId);
-                        return statusPresentation(readStatus.get(boardId, statusId));
-                    });
+                case "update_status": {
+                    const { boardId, ...update } = input;
+                    return saveStatuses(boardId, [update]).statuses[0];
+                }
+                case "save_statuses":
+                    return saveStatuses(input.boardId, input.updates, input.newStatus);
                 case "add_items":
                     return transaction("BEGIN IMMEDIATE", () => {
                         const { boardId, items } = input;

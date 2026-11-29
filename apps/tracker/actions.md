@@ -12,6 +12,7 @@ Open the `work-tracker` canvas with `boardName` or `boardId`. Omit both to open 
 | `remove_item` | Delete an item using `boardId`, `itemId`, and its current `version`. Do this only when the user asks. A parent cannot be deleted while it has subtasks, even if they are hidden. |
 | `add_status` | Add a status label with an optional `tooltip` and `color` (`#RRGGBB`). |
 | `update_status` | Send `boardId`, `statusId`, the current status `version` from `get_board`, and a `changes` object containing any of `label`, `tooltip`, or `color`. Send an empty `tooltip` to clear the description. Items keep their status ID. Reread the tracker before retrying a version conflict. |
+| `save_statuses` | Send `boardId` and `updates` (an array of `{statusId, version, changes}`), `newStatus` (a `label` with optional `tooltip` and `color`), or both. All changes are saved together. A conflict rejects the whole batch. |
 | `list_sessions` | Find a Copilot session and its ID. |
 | `set_board_session` | Link a session. Pass an empty `sessionId` to clear the link. |
 

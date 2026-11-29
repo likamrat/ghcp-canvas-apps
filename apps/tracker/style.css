@@ -249,6 +249,7 @@ dialog textarea { display: block; resize: vertical; }
 }
 .item-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 0 10px; }
 .dialog-actions { margin-top: 16px; justify-content: end; }
+#status-pending:not(:empty) { align-self: center; margin-inline-end: auto; }
 button.control-button.quiet-action:not(:hover) { background: transparent; border-color: transparent; }
 button.control-button.primary-action { background: var(--selected); border-color: var(--accent); font-weight: 600; }
 button.control-button.primary-action:hover { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
