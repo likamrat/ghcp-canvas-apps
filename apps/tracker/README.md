@@ -40,7 +40,7 @@ Link a Copilot session when you create a tracker or under **Manage current track
 
 Search titles, owners, and updates, or use **Filter by status**. Use **Columns** to show or hide Status, Latest update, and Subtasks.
 
-Select one or more status tags above the table or check them in **Filter by status**. Selected tags show a checkmark and a dark border in light mode or a light border in dark mode, regardless of the tag color. The table shows items in any selected status that also match your search. Select a tag again to remove just that status. Choose **Clear filters** to reset both search and statuses. The summary counts don't change as you filter.
+Select one or more status tags above the table or check them in **Filter by status**. Selected tags show a checkmark and a border that contrasts with the canvas, regardless of the tag color. A thin gap keeps the border distinct even when it matches the fill. The table shows items in any selected status that also match your search. Select a tag again to remove just that status. Choose **Clear filters** to reset both search and statuses. The summary counts don't change as you filter.
 
 ![In review and Blocked selected together, with a dark border around both the purple and red tags](screenshot-status-filter.png)
 

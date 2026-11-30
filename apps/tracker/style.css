@@ -80,7 +80,18 @@ footer { margin-top: 24px; }
 .status-filter-tag.custom-status-color[aria-pressed="false"]:hover { box-shadow: inset 0 0 0 1px currentColor; }
 .status-filter-tag[aria-pressed="true"] {
     border-color: var(--ink);
+    /* Keep a canvas-colored gap even when the fill exactly matches the border. */
     box-shadow: inset 0 0 0 1px var(--surface);
+}
+@supports (border-color: color(from white xyz-d65 calc(sign(y)) y z)) {
+    .status-filter-tag[aria-pressed="true"] {
+        /* Black and white have equal WCAG contrast at luminance 0.17913. */
+        --selection-white: max(0, sign(0.17913 - y));
+        border-color: color(from var(--surface) xyz-d65 calc(0.9505 * var(--selection-white)) var(--selection-white) calc(1.089 * var(--selection-white)));
+    }
+}
+@supports (border-color: contrast-color(white)) {
+    .status-filter-tag[aria-pressed="true"] { border-color: contrast-color(var(--surface)); }
 }
 .status-filter-tag[aria-pressed="true"] .status-filter-check { visibility: visible; }
 .status-filter-tag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
