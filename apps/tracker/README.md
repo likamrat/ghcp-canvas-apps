@@ -14,6 +14,10 @@ In the GitHub Copilot app, open **Canvas apps** and choose **Tracker**. If it is
 
 Choose **Add item** or select an item's title to edit it. Items can have an owner, an update, and a source link.
 
+Use the **Copy** icon beside a title or update to copy its text. In the table, hover over the text or use **Tab** to reveal the icon. You can also copy the current text from the item editor. **Copied to clipboard** confirms the copy, and collapsed updates are copied in full.
+
+![Tracker showing the copy icon beside a title and a clipboard confirmation after copying an update](screenshot-copy-update.png)
+
 The bar and counts above the table show how the tracker's items are split by status. The summary counts top-level items, not subtasks. Search and status filters only change the table. Hidden items count only while **Show hidden items** is on.
 
 New items start at **To do** unless exactly one status is selected in the filter. By default, **In progress** and **Awaiting deployment** are yellow, **Packaged** is blue, **Verified live** and **Done** are green, and **Blocked** is red. **To do** and custom statuses without an assigned color use slate. Hover over a table status or focus it with the keyboard to see its full name and description. [See all built-in statuses](actions.md#built-in-statuses).

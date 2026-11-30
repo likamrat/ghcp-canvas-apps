@@ -275,15 +275,108 @@ function renderNote(container, item, layout) {
         if (!expandedNotes.delete(item.id)) expandedNotes.add(item.id);
         renderRows();
     });
-    container.append(text, button);
+    const line = document.createElement("div");
+    line.className = "copyable";
+    line.append(text, copyButton("update", () => item.note, `copy-note-${layout}-${item.id}`, item.title));
+    container.append(line, button);
 }
 
 function updateNoteControls() {
-    const measurements = [...rows.querySelectorAll(".note-text")].map(text => [
-        text.nextElementSibling,
-        text.clientHeight > 0 && (text.classList.contains("note-expanded") || text.scrollHeight > text.clientHeight),
-    ]);
+    const measurements = [...rows.querySelectorAll(".note-toggle")].map(button => {
+        const text = byId(button.getAttribute("aria-controls"));
+        return [button, text.clientHeight > 0 && (text.classList.contains("note-expanded") || text.scrollHeight > text.clientHeight)];
+    });
     for (const [button, visible] of measurements) button.hidden = !visible;
+}
+
+function copyWithSelection(text, dialog) {
+    const focused = document.activeElement;
+    const selection = window.getSelection();
+    const ranges = selection ? Array.from({ length: selection.rangeCount }, (_, index) => selection.getRangeAt(index).cloneRange()) : [];
+    const buffer = document.createElement("textarea");
+    buffer.className = "visually-hidden clipboard-buffer";
+    buffer.value = text;
+    buffer.readOnly = true;
+    buffer.tabIndex = -1;
+    buffer.setAttribute("aria-hidden", "true");
+    (dialog ?? document.body).append(buffer);
+    try {
+        buffer.select();
+        return document.execCommand("copy");
+    } finally {
+        buffer.remove();
+        focused?.focus({ preventScroll: true });
+        if (selection) {
+            selection.removeAllRanges();
+            for (const range of ranges) selection.addRange(range);
+        }
+    }
+}
+
+async function copyText(text, dialog) {
+    let cause;
+    if (navigator.clipboard?.writeText) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return;
+        } catch (error) {
+            cause = error;
+        }
+    }
+    // The host can block the Clipboard API in a canvas while allowing user-initiated selection copying.
+    if (copyWithSelection(text, dialog)) return;
+    throw new Error("Clipboard write was denied.", { cause });
+}
+
+const copyNoticeTimers = new WeakMap();
+function showCopyNotice(notice, message, failed = false) {
+    clearTimeout(copyNoticeTimers.get(notice));
+    notice.dataset.failed = String(failed);
+    notice.textContent = notice.textContent === message ? `${message}\u00a0` : message;
+    copyNoticeTimers.set(notice, setTimeout(() => { notice.textContent = ""; }, failed ? 5000 : 2400));
+}
+
+function copyButton(field, getText, focusKey, itemTitle) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "copy-control";
+    button.dataset.tip = `Copy ${field}`;
+    button.ariaLabel = itemTitle ? `Copy ${field} for ${itemTitle}` : `Copy ${field}`;
+    if (focusKey) button.dataset.focus = focusKey;
+    button.append(byId("copy-icon").content.cloneNode(true));
+    const icon = button.querySelector("use");
+    let resetTimer;
+    button.addEventListener("click", async () => {
+        const dialog = button.closest("dialog");
+        const notice = byId(dialog ? "item-copy-notice" : "copy-notice");
+        hideTip();
+        try {
+            await copyText(getText(), dialog);
+            if (dialog && (!dialog.open || !button.isConnected)) return;
+            clearTimeout(resetTimer);
+            button.dataset.copied = "";
+            icon.setAttribute("href", "/ui-icons.svg#check");
+            resetTimer = setTimeout(() => {
+                delete button.dataset.copied;
+                icon.setAttribute("href", "/ui-icons.svg#copy");
+            }, 2000);
+            showCopyNotice(notice, "Copied to clipboard");
+        } catch (error) {
+            console.warn("Tracker: clipboard copy failed.", error);
+            if (!dialog || (dialog.open && button.isConnected)) {
+                const hint = !dialog && field === "update" ? "Open the item to copy its update manually." : "Select the text to copy it manually.";
+                showCopyNotice(notice, `Could not copy. ${hint}`, true);
+            }
+        }
+    });
+    return button;
+}
+
+const itemCopyFields = [["item-name", "title"], ["item-note", "update"]];
+function syncItemCopyControls() {
+    for (const [id] of itemCopyFields) {
+        byId(`${id}-copy`).firstElementChild.disabled = saving || !byId(id).value.trim();
+    }
 }
 
 function row(item, status, { parent, contextOnly = false, showSubtasksColumn, subtaskCount = 0, matchingCount = subtaskCount }) {
@@ -303,7 +396,10 @@ function row(item, status, { parent, contextOnly = false, showSubtasksColumn, su
     title.dataset.focus = `item-${item.id}`;
     title.textContent = item.title;
     title.addEventListener("click", () => openItem(item));
-    work.append(title);
+    const titleLine = document.createElement("div");
+    titleLine.className = "copyable";
+    titleLine.append(title, copyButton("title", () => item.title, `copy-title-${item.id}`, item.title));
+    work.append(titleLine);
     if (item.owner || item.url || item.hidden || parent?.hidden) {
         const meta = document.createElement("div");
         meta.className = "item-meta";
@@ -767,6 +863,10 @@ function openItem(item) {
     setOptions(parentField, [["", "None (summary item)"], ...parents.map(({ id, title }) => [id, title])], "");
     for (const [id, value] of [["item-name", item?.title], ["item-owner", item?.owner],
         ["item-note", item?.note], ["item-url", item?.url]]) byId(id).value = value ?? "";
+    for (const [id, field] of itemCopyFields) {
+        byId(`${id}-copy`).replaceChildren(copyButton(field, () => byId(id).value));
+    }
+    syncItemCopyControls();
     showMessage(itemForm.querySelector(".error"), "");
     itemDialog.showModal();
 }
@@ -779,6 +879,7 @@ function setSaving(form, value) {
     if (form === statusForm) {
         for (const field of form.querySelectorAll("input, textarea, select")) field.disabled = value;
     }
+    if (form === itemForm) syncItemCopyControls();
 }
 
 async function submit(form, run, message) {
@@ -897,7 +998,13 @@ for (const dialog of [nameDialog, statusDialog, itemDialog, removeDialog]) {
     dialog.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
     dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
 }
-itemDialog.addEventListener("close", () => { if (!saving) void load(); });
+itemForm.addEventListener("input", syncItemCopyControls);
+itemDialog.addEventListener("close", () => {
+    const notice = byId("item-copy-notice");
+    clearTimeout(copyNoticeTimers.get(notice));
+    notice.textContent = "";
+    if (!saving) void load();
+});
 function closeBoardMenu() {
     boardMenu.hidePopover();
     boardMenuButton.focus({ preventScroll: true });

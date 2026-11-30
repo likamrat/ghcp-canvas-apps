@@ -139,6 +139,31 @@ tr.subtask-row:hover > * { background: var(--hover); }
     overflow-wrap: anywhere; cursor: pointer; text-underline-offset: .17em;
 }
 .item-name:hover, .item-name:focus-visible { text-decoration: underline; }
+.copyable { display: flex; align-items: start; gap: 4px; }
+.copyable > :first-child { min-inline-size: 0; }
+.copyable > .note-text { flex: 1; }
+.clipboard-buffer.visually-hidden { position: fixed; inset-block-start: 0; inset-inline-start: 0; }
+.copy-control {
+    display: inline-grid; flex: none; place-items: center;
+    min-inline-size: 24px; min-block-size: 24px; padding: 2px;
+    border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer;
+}
+.copy-control .glyph { inline-size: 14px; block-size: 14px; }
+.copy-control:not(:disabled):hover { background: var(--selected); color: var(--ink); }
+.copy-control:disabled { opacity: .45; cursor: default; }
+.copy-control[data-copied] { color: var(--ink); }
+@media (hover: hover) and (pointer: fine) {
+    .copyable:not(:hover):not(:focus-within) .copy-control:not([data-copied]) { opacity: 0; }
+}
+.copy-field-heading { display: flex; align-items: baseline; gap: 4px; }
+.copy-notice {
+    position: fixed; z-index: 6; inset: auto 16px 16px auto;
+    max-inline-size: calc(100vw - 32px); padding: 6px 10px;
+    border: 1px solid var(--edge); border-radius: var(--control-radius);
+    background: var(--surface); color: var(--ink); font-size: .8125rem; pointer-events: none;
+}
+.copy-notice:empty { opacity: 0; }
+.copy-notice[data-failed="true"] { border-color: var(--error); }
 .item-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin-top: 4px; color: var(--muted); font-size: .8125rem; }
 .item-meta a { display: inline-block; color: inherit; text-underline-offset: .17em; }
 .subtasks-column { width: 5.5rem; text-align: end; }

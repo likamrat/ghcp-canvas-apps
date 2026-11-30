@@ -14,6 +14,9 @@
   <template id="subtask-icon">
     <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5h13m-8 7h8m-8 7h8M3 10a2 2 0 0 0 2 2h3M3 5v12a2 2 0 0 0 2 2h3"/></svg>
   </template>
+  <template id="copy-icon">
+    <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#copy"/></svg>
+  </template>
   <main>
     <header class="app-header">
       <div class="app-brand">
@@ -156,6 +159,7 @@
       </div>
     </section>
     <p id="notice" class="visually-hidden" role="status"></p>
+    <p id="copy-notice" class="copy-notice" role="status"></p>
     <footer>Saved on this computer. Available across your local chats.</footer>
   </main>
   <div id="tracker-tooltip" class="tracker-tooltip" role="tooltip" popover="manual" hidden></div>
@@ -249,7 +253,10 @@
   <dialog id="item-dialog" aria-labelledby="item-title">
     <form id="item-form">
       <h2 id="item-title"></h2>
-      <label for="item-name">Work item</label>
+      <div class="copy-field-heading">
+        <label for="item-name">Work item</label>
+        <span id="item-name-copy"></span>
+      </div>
       <input id="item-name" name="title" maxlength="160" required autofocus>
       <div id="item-parent-field" class="select-field" hidden>
         <label for="item-parent">Add under <span>(optional)</span></label>
@@ -265,7 +272,10 @@
           <input id="item-owner" name="owner" maxlength="100" placeholder="Person or agent">
         </div>
       </div>
-      <label for="item-note">Latest update <span>(optional)</span></label>
+      <div class="copy-field-heading">
+        <label for="item-note">Latest update <span>(optional)</span></label>
+        <span id="item-note-copy"></span>
+      </div>
       <textarea id="item-note" name="note" maxlength="2000" rows="3" placeholder="What changed or what happens next?"></textarea>
       <label for="item-url">Source link <span>(optional)</span></label>
       <input id="item-url" name="url" type="url" maxlength="2048" placeholder="https://...">
@@ -287,6 +297,7 @@
         </button>
       </div>
     </form>
+    <p id="item-copy-notice" class="copy-notice" role="status"></p>
   </dialog>
 
   <dialog id="remove-dialog" aria-labelledby="remove-title" aria-describedby="remove-description">
