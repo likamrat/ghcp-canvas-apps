@@ -40,9 +40,9 @@ Link a Copilot session when you create a tracker or under **Manage current track
 
 Search titles, owners, and updates, or use **Filter by status**. Use **Columns** to show or hide Status, Latest update, and Subtasks.
 
-Select one or more status tags above the table or check them in **Filter by status**. The table shows items in any selected status that also match your search. Select a tag again to remove just that status. Choose **Clear filters** to reset both search and statuses. The summary counts don't change as you filter.
+Select one or more status tags above the table or check them in **Filter by status**. Selected tags show a checkmark and border. The table shows items in any selected status that also match your search. Select a tag again to remove just that status. Choose **Clear filters** to reset both search and statuses. The summary counts don't change as you filter.
 
-![In progress and In review selected together, with the picker showing 2 selected and the table showing both statuses](screenshot-status-filter.png)
+![In progress and In review selected together, with a checkmark and border on each tag](screenshot-status-filter.png)
 
 Drag the short mark between column headers to resize the two columns. You can also focus it and press the left or right arrow key, or click it and choose **Narrower** or **Wider**. Widths apply to the current view. To restore the defaults, choose **Columns** → **Reset column widths**.
 

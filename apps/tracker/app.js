@@ -532,7 +532,9 @@ function renderStatusTags(entries) {
         button.dataset.statusId = id;
         const number = document.createElement("strong");
         number.textContent = String(count);
-        button.append(number, ` ${label}`);
+        const text = document.createElement("span");
+        text.append(number, ` ${label}`);
+        button.append(text, byId("selected-status-icon").content.cloneNode(true));
         entry.append(button);
         labels.append(entry);
     }
