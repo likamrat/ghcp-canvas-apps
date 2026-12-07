@@ -1,13 +1,48 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createStore } from "./store.mjs";
 import { startServer } from "./server.mjs";
 
+test("the renamed provider shares the existing database; fresh installs use the Thoughts directory", t => {
+    const directory = mkdtempSync(join(tmpdir(), "thoughts-rename-test-"));
+    const stores = [];
+    const originalHome = process.env.COPILOT_HOME;
+    t.after(() => {
+        if (originalHome === undefined) delete process.env.COPILOT_HOME;
+        else process.env.COPILOT_HOME = originalHome;
+        for (const store of stores) store.close();
+        rmSync(directory, { recursive: true });
+    });
+    const open = path => {
+        const store = createStore(path);
+        stores.push(store);
+        return store;
+    };
+    const existing = join(directory, "existing");
+    const legacy = open(join(existing, "extensions", "idea-inbox", "artifacts", "ideas.sqlite"));
+    const saved = legacy.run("add", { text: "Keep across the rename" });
+    legacy.run("update", { id: saved.id, version: 1, done: true });
+
+    process.env.COPILOT_HOME = existing;
+    const renamed = open();
+    const [thought] = renamed.run("list", {}).items;
+    assert.deepEqual([thought.id, thought.done, thought.version], [saved.id, true, 2]);
+    renamed.run("add", { text: "Saved from Thoughts" });
+    assert.equal(legacy.run("list", {}).items.length, 2);
+    assert.equal(existsSync(join(existing, "extensions", "thoughts", "artifacts", "ideas.sqlite")), false);
+
+    const fresh = join(directory, "fresh");
+    process.env.COPILOT_HOME = fresh;
+    const newStore = open();
+    assert.deepEqual(newStore.run("list", {}), { items: [] });
+    assert.equal(existsSync(join(fresh, "extensions", "thoughts", "artifacts", "ideas.sqlite")), true);
+});
+
 test("saved ideas survive reopen; independent connections reject stale edits", () => {
-    const directory = mkdtempSync(join(tmpdir(), "idea-inbox-test-"));
+    const directory = mkdtempSync(join(tmpdir(), "thoughts-test-"));
     const path = join(directory, "ideas.sqlite");
     let first;
     let second;
@@ -78,7 +113,7 @@ test("a stale deletion keeps a thought edited in another connection", () => {
 });
 
 test("loopback renderer routes validate origin, token, body and stale writes", async () => {
-    const directory = mkdtempSync(join(tmpdir(), "idea-inbox-http-test-"));
+    const directory = mkdtempSync(join(tmpdir(), "thoughts-http-test-"));
     const store = createStore(join(directory, "ideas.sqlite"));
     const entry = await startServer(store);
     try {

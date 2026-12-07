@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -18,10 +18,15 @@ function validateText(text) {
     return text.trim();
 }
 
-export function createStore(path = join(
-    process.env.COPILOT_HOME || join(homedir(), ".copilot"),
-    "extensions", "idea-inbox", "artifacts", "ideas.sqlite",
-)) {
+function defaultStorePath() {
+    const extensions = join(process.env.COPILOT_HOME || join(homedir(), ".copilot"), "extensions");
+    const legacy = join(extensions, "idea-inbox", "artifacts", "ideas.sqlite");
+    // Keep existing sessions and the renamed provider on the same database.
+    if (statSync(legacy, { throwIfNoEntry: false })) return legacy;
+    return join(extensions, "thoughts", "artifacts", "ideas.sqlite");
+}
+
+export function createStore(path = defaultStorePath()) {
     mkdirSync(dirname(path), { recursive: true });
     const db = new DatabaseSync(path);
     db.exec(`

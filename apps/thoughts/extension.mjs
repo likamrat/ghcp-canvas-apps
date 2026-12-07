@@ -14,7 +14,7 @@ const canvas = createCanvas({
                     try {
                         return store.run(action.name, ctx.input ?? {});
                     } catch (error) {
-                        throw new CanvasError(error.code ?? "idea_inbox_error", error.message);
+                        throw new CanvasError(error.code ?? "thoughts_error", error.message);
                     }
                 },
             })),

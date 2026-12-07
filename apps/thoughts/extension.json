@@ -3,7 +3,7 @@
   "initialization": "module",
   "canvases": [
     {
-      "id": "idea-inbox",
+      "id": "thoughts",
       "displayName": "Thoughts",
       "description": "Capture, revisit and complete personal thoughts in one saved list shared across chats.",
       "inputSchema": {
