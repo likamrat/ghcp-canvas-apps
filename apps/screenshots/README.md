@@ -11,11 +11,10 @@ When screenshots pile up across Copilot chats, browse them by session instead of
 Paste this into a GitHub Copilot app chat:
 
 ```text
-Install or update Screenshots as a persistent personal canvas extension from:
+Install or update Screenshots as a personal Canvas extension from:
 https://github.com/likamrat/ghcp-canvas-apps/tree/main/apps/screenshots
 
-Reuse the existing installation and preserve its data.
-Reload extensions, verify Screenshots appears in Canvas apps, and open it.
+Keep any saved data. Reload extensions and open Screenshots from Canvas apps.
 ```
 
 ## Use

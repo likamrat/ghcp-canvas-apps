@@ -9,11 +9,11 @@ Files get buried in long chats. Artifacts brings them together so you can find w
 Paste this into a GitHub Copilot app chat:
 
 ```text
-Install or update Artifacts as a persistent personal canvas extension from:
+Install or update Artifacts as a personal Canvas extension from:
 https://github.com/likamrat/ghcp-canvas-apps/tree/main/apps/artifacts
 
-Preserve existing notes, revisions, and pins. Reload extensions, verify that
-Artifacts appears in Canvas apps, and open it.
+Keep my notes, revisions, and pins. Reload extensions and open Artifacts
+from Canvas apps.
 ```
 
 ## Use

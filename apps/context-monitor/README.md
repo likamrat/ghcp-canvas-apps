@@ -9,11 +9,11 @@ Context Monitor shows which Copilot sessions are nearing their context limit, so
 Paste this into a GitHub Copilot app chat:
 
 ```text
-Install or update Context Monitor as a persistent personal canvas extension from:
+Install or update Context Monitor as a personal Canvas extension from:
 https://github.com/likamrat/ghcp-canvas-apps/tree/main/apps/context-monitor
 
-Reuse the existing installation and preserve saved settings.
-Reload extensions, verify Context Monitor appears in Canvas apps, and open it.
+Keep my saved settings. Reload extensions and open Context Monitor
+from Canvas apps.
 ```
 
 ## Use

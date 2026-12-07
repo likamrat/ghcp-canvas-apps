@@ -92,16 +92,14 @@ the tracker is missing or a thought doesn't describe a task. Leave Thoughts unch
 
 ## Install
 
-To install Tracker or update an existing copy, paste this into a local Copilot chat. It makes Tracker available across your local chats without creating a tracker or linking one to the current session.
-
-Publishing a change to GitHub does not update your installed copy. After updating Tracker, reopen any Tracker canvas that was already open.
+Paste this into a GitHub Copilot app chat:
 
 ```text
-Install or update Tracker as a persistent personal canvas extension from:
+Install or update Tracker as a personal Canvas extension from:
 https://github.com/likamrat/ghcp-canvas-apps/tree/main/apps/tracker
 
-Keep my saved trackers, reload extensions, and open Tracker. Don't create
-a tracker or link one to this session.
+Keep my saved trackers. Reload extensions and open Tracker from Canvas apps.
+Don't create a tracker or link one to this session.
 ```
 
 [Canvas actions and status IDs](actions.md)
