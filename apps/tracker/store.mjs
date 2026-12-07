@@ -4,54 +4,13 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { readCopilotSessions } from "./sessions.mjs";
-import { statusColorPattern } from "./status-color.mjs";
+import manifest from "./extension.json" with { type: "json" };
 
-const text = (maxLength, minLength = 1) => ({ type: "string", minLength, maxLength });
-const object = (properties, required = Object.keys(properties)) =>
-    ({ type: "object", properties, required, additionalProperties: false });
-const boardId = text(64);
-const itemId = text(64);
-const boardName = text(100);
-const sessionId = text(128, 0);
-const version = { type: "integer", minimum: 1 };
-const boardKey = object({ boardId });
-const fields = { title: text(160), statusId: text(64), owner: text(100, 0), note: text(2000, 0), url: text(2048, 0) };
-const itemKey = { boardId, itemId, version };
-const statusFields = { label: text(32), tooltip: text(200, 0), color: { ...text(7, 7), pattern: statusColorPattern } };
-const statusUpdate = { statusId: text(64), version, changes: { ...object(statusFields, []), minProperties: 1 } };
-export const openSchema = { ...object({ boardId, boardName }, []), maxProperties: 1 };
-export const actions = {
-    list_boards: ["Find named trackers saved on this computer.", object({})],
-    create_board: ["Create a named tracker. Optionally link a Copilot session by ID from list_sessions.", object({
-        name: boardName, sessionId,
-    }, ["name"])],
-    list_sessions: ["List local Copilot session names and IDs available to link to a tracker.", object({})],
-    set_board_session: ["Set the linked Copilot session by ID on user request. Use an empty sessionId to unlink.", object({ boardId, sessionId })],
-    get_board: ["Read a tracker's summary items, status IDs, and current item versions. Set includeDetails to true only when drill-down is needed.", object({
-        boardId, includeDetails: { type: "boolean" },
-    }, ["boardId"])],
-    add_status: ["Add a filterable status with an optional hover tip and #RRGGBB color.", object({
-        boardId, ...statusFields,
-    }, ["boardId", "label"])],
-    update_status: ["Edit a status without changing its ID. Use the version from get_board and send only changed fields. An empty tooltip clears the description.", object({
-        boardId, ...statusUpdate,
-    })],
-    save_statuses: ["Save multiple status edits and optionally one new status in one transaction. Each edit uses the version from get_board. A conflict rejects the entire save.", {
-        ...object({
-            boardId,
-            updates: { type: "array", minItems: 1, items: object(statusUpdate) },
-            newStatus: object(statusFields, ["label"]),
-        }, ["boardId"]),
-        minProperties: 2,
-    }],
-    add_items: ["Add work items at summary level by default. Supply parentId only for an explicitly wanted detail under a summary item. Use status IDs from get_board.", object({
-        boardId,
-        items: { type: "array", minItems: 1, maxItems: 50, items: object({ ...fields, parentId: itemId }, ["title"]) },
-    })],
-    update_item: ["Patch one item using its current version from get_board. Send only changed fields; never retry a conflict without rereading.", object({
-        ...itemKey, changes: { ...object({ ...fields, hidden: { type: "boolean" } }, []), minProperties: 1 },
-    })],
-    remove_item: ["Permanently remove one item only on explicit user request. Use the current item version from get_board.", object(itemKey)],
+const [{ inputSchema: openSchema, actions }] = manifest.canvases;
+const actionSchemas = new Map(actions.map(({ name, inputSchema }) => [name, inputSchema]));
+const boardKey = {
+    type: "object", properties: { boardId: openSchema.properties.boardId },
+    required: ["boardId"], additionalProperties: false,
 };
 
 const defaults = [
@@ -327,8 +286,9 @@ export function createStore(path = join(
             return board;
         },
         run(name, raw = {}, currentSessionId) {
-            if (!Object.hasOwn(actions, name)) invalid("Unknown Tracker action.");
-            const input = validate(actions[name][1], raw);
+            const schema = actionSchemas.get(name);
+            if (!schema) invalid("Unknown Tracker action.");
+            const input = validate(schema, raw);
             const now = new Date().toISOString();
             switch (name) {
                 case "list_boards":

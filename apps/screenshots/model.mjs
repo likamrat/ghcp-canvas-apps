@@ -138,19 +138,3 @@ export function createRequestGate() {
     let revision = 0;
     return { next: () => ++revision, current: (request) => request === revision };
 }
-
-export const querySchema = {
-    type: "object", additionalProperties: false, required: ["sessionId"],
-    properties: {
-        sessionId: { type: "string", minLength: 1, maxLength: 128 },
-        includeChildren: { type: "boolean" }, includeArchived: { type: "boolean" },
-        filename: { type: "string", maxLength: 500 },
-        source: { anyOf: [
-            { enum: ["", "uploaded", "generated", "tool", "unknown"] },
-            { type: "array", items: { enum: ["uploaded", "generated", "tool", "unknown"] }, uniqueItems: true, maxItems: 4 },
-        ] },
-        from: { type: "string", maxLength: 10 }, to: { type: "string", maxLength: 10 },
-        sort: { enum: ["timestamp", "name", "size"] }, order: { enum: ["asc", "desc"] }, group: { enum: ["day", "source", "none"] },
-        offset: { type: "integer", minimum: 0, maximum: 10000 }, limit: { type: "integer", minimum: 1, maximum: 120 },
-    },
-};

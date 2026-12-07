@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { queryArtifacts, KINDS, SOURCES } from "./model.mjs";
+import manifest from "./extension.json" with { type: "json" };
 
 async function load(catalog) {
     let canvas;
@@ -12,7 +13,7 @@ async function load(catalog) {
         joinSession: async options => { canvas = options.canvases[0]; },
         createCanvas: options => ({ ...options, declaration: {} }),
         CanvasError: class extends Error { constructor(code, message) { super(message); this.code = code; } },
-        createCatalog: () => catalog, queryArtifacts, KINDS, SOURCES,
+        createCatalog: () => catalog, queryArtifacts, manifest,
         startServer: async (_catalog, options) => { opened.push(options.sessionId); return { url: "http://127.0.0.1:12345/" }; },
     });
     return { canvas, opened, action: name => canvas.actions.find(action => action.name === name) };
@@ -31,6 +32,9 @@ test("extension actions use the current session, filter metadata, and bound text
     const { canvas, action, opened } = await load(catalog);
     assert.equal(canvas.id, "artifacts");
     assert.ok(canvas.actions.every(action => action.inputSchema.additionalProperties === false && !action.name.startsWith("canvas.")));
+    const { kinds, sources } = action("query_artifacts").inputSchema.properties;
+    assert.deepEqual(kinds.items.enum, Object.keys(KINDS));
+    assert.deepEqual(sources.items.enum, Object.keys(SOURCES));
     await canvas.open({ instanceId: "one", sessionId: "current" });
     await canvas.open({ instanceId: "two", sessionId: "current", input: { sessionId: "chosen" } });
     assert.deepEqual(opened, ["current", "chosen"]);

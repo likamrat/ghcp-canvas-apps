@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { startServer as startMonitor } from "../apps/context-monitor/server.mjs";
 import { startServer as startScreenshots } from "../apps/screenshots/server.mjs";
 import { startServer as startArtifacts } from "../apps/artifacts/server.mjs";
-import { querySchema } from "../apps/screenshots/model.mjs";
+import screenshotsManifest from "../apps/screenshots/extension.json" with { type: "json" };
 
 test("standalone filter controls are identical and all filter apps serve every required asset", async (t) => {
     const servers = [
@@ -36,6 +36,7 @@ test("standalone filter controls are identical and all filter apps serve every r
 });
 
 test("Screenshots canvas action accepts multiple sources while preserving scalar callers", () => {
+    const { inputSchema: querySchema } = screenshotsManifest.canvases[0].actions.find(({ name }) => name === "query_images");
     const [scalar, multiple] = querySchema.properties.source.anyOf;
     assert.ok(scalar.enum.includes("generated"));
     assert.equal(multiple.type, "array");

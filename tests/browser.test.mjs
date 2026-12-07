@@ -8,6 +8,22 @@ import { browserCommand } from "../apps/screenshots/browser.mjs";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 const apps = new URL("../apps/", import.meta.url);
+const appNames = ["artifacts", "context-monitor", "screenshots", "thoughts", "tracker"];
+const readManifest = async (app, root = apps) => JSON.parse(await readFile(new URL(`${app}/extension.json`, root), "utf8"));
+
+test("standalone and project discovery advertise the same on-demand canvases", async () => {
+    const project = new URL("../.github/extensions/", import.meta.url);
+    for (const app of appNames) {
+        const manifest = await readManifest(app);
+        assert.deepEqual(await readManifest(app, project), manifest, app);
+        assert.equal(manifest.version, 1);
+        assert.equal(manifest.initialization, "module");
+        assert.equal(manifest.canvases.length, 1);
+        for (const root of [apps, project]) {
+            assert.ok((await readFile(new URL(`${app}/${manifest.canvases[0].icon}`, root))).length);
+        }
+    }
+});
 
 test("every app exposes an authenticated browser pop-out and retains its server after launch", async (t) => {
     const launches = [];
@@ -95,15 +111,15 @@ test("each extension closes ordinary canvases but keeps explicit browser views a
         const fakeServer = { url: "http://127.0.0.1:12345/", hasBrowserWindow: () => poppedOut, close: async () => { closed++; } };
         const context = {
             joinSession: async (options) => { declaration = options.canvases[0]; return {}; },
-            createCanvas: (options) => ({ ...options, declaration: {} }), CanvasError: Error,
-            createCatalog: () => ({ close() {} }), querySchema: {}, queryImages: () => ({}),
-            queryArtifacts: () => [], KINDS: {}, SOURCES: {},
-            createSettings: () => ({}), settingsSchema: {}, readSnapshot: () => ({}),
-            createStore: () => ({}), actionSchemas: {},
+            createCanvas: (options) => options, CanvasError: Error,
+            createCatalog: () => ({ close() {} }), queryImages: () => ({}),
+            queryArtifacts: () => [],
+            createSettings: () => ({}), readSnapshot: () => ({}),
+            createStore: () => ({}), manifest: await readManifest(app),
             startServer: async () => { started++; return fakeServer; },
         };
         await runInNewContext(`(async () => { ${source}\n })()`, context);
-        assert.equal(declaration.declaration.icon, "icon.png", `${app}: declare a package-relative app icon`);
+        assert.equal(declaration.icon, "icon.png", `${app}: declare a package-relative app icon`);
         await declaration.open({ instanceId: "ordinary", input: {} });
         await declaration.onClose({ instanceId: "ordinary" });
         assert.equal(closed, 1, `${app}: ordinary close must release the server`);
@@ -123,7 +139,7 @@ test("Screenshots defaults to the opening session and allows an explicit session
     await runInNewContext(`(async () => { ${source}\n })()`, {
         joinSession: async (options) => { declaration = options.canvases[0]; },
         createCanvas: (options) => ({ ...options, declaration: {} }), CanvasError: Error,
-        createCatalog: () => ({}), querySchema: {}, queryImages: () => ({}),
+        createCatalog: () => ({}), manifest: await readManifest("screenshots"), queryImages: () => ({}),
         startServer: async (_catalog, options) => {
             opened.push(options);
             return { url: "http://127.0.0.1:12345/" };

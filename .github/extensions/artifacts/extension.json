@@ -1,0 +1,244 @@
+{
+  "version": 1,
+  "initialization": "module",
+  "canvases": [
+    {
+      "id": "artifacts",
+      "displayName": "Artifacts",
+      "description": "Browse local session artifacts, preview documents and images, and publish notes with captured revisions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "additionalProperties": false
+      },
+      "actions": [
+        {
+          "name": "list_sessions",
+          "description": "List local session names and hierarchy.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "query_artifacts",
+          "description": "Discover artifacts in a session and optionally its children; return filtered metadata, not file bytes.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "includeChildren": {
+                "type": "boolean"
+              },
+              "includeArchived": {
+                "type": "boolean"
+              },
+              "search": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "pinned": {
+                "type": "boolean"
+              },
+              "kinds": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "document",
+                    "image",
+                    "diagram",
+                    "table",
+                    "file"
+                  ]
+                },
+                "uniqueItems": true
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "published",
+                    "session-file",
+                    "uploaded",
+                    "tool",
+                    "generated",
+                    "unknown"
+                  ]
+                },
+                "uniqueItems": true
+              },
+              "from": {
+                "type": "string",
+                "maxLength": 10
+              },
+              "to": {
+                "type": "string",
+                "maxLength": 10
+              },
+              "sort": {
+                "enum": [
+                  "timestamp",
+                  "name",
+                  "size"
+                ]
+              },
+              "order": {
+                "enum": [
+                  "asc",
+                  "desc"
+                ]
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "sessionId"
+            ]
+          }
+        },
+        {
+          "name": "get_artifact",
+          "description": "Read metadata for an artifact from the loaded catalog.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ]
+          }
+        },
+        {
+          "name": "read_artifact",
+          "description": "Read a bounded text page from a loaded artifact or captured note revision. Binary content is not returned.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20000
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ]
+          }
+        },
+        {
+          "name": "register_artifact",
+          "description": "Publish a Markdown note in a local session. Updating an existing note requires its ID and expected version; original files are never changed.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "content": {
+                "type": "string",
+                "maxLength": 1048576
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "expectedVersion": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "content"
+            ]
+          }
+        },
+        {
+          "name": "list_revisions",
+          "description": "List captured publication revisions; ordinary discovered files have no reconstructed history.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ]
+          }
+        },
+        {
+          "name": "set_pinned",
+          "description": "Pin or unpin a loaded artifact without changing its original file.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "pinned": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "pinned"
+            ]
+          }
+        }
+      ],
+      "icon": "icon.png"
+    }
+  ]
+}

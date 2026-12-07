@@ -3,17 +3,9 @@ import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { DEFAULT_THRESHOLDS, validateThresholds } from "./model.mjs";
+import manifest from "./extension.json" with { type: "json" };
 
-export const settingsSchema = {
-    type: "object",
-    properties: {
-        watch: { type: "integer", minimum: 0, maximum: 100 },
-        high: { type: "integer", minimum: 0, maximum: 100 },
-        version: { type: "integer", minimum: 1 },
-    },
-    required: ["watch", "high", "version"],
-    additionalProperties: false,
-};
+const { inputSchema: settingsSchema } = manifest.canvases[0].actions.find(({ name }) => name === "set_thresholds");
 
 export function createSettings(path = join(
     process.env.COPILOT_HOME || join(homedir(), ".copilot"),

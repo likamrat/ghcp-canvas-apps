@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "initialization": "module",
+  "canvases": [
+    {
+      "id": "screenshots",
+      "displayName": "Screenshots",
+      "description": "Browse session uploads and tool-generated screenshots with filters, sorting, and full-size previews.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "additionalProperties": false
+      },
+      "actions": [
+        {
+          "name": "list_sessions",
+          "description": "Read local session names and hierarchy without reading conversation text.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "query_images",
+          "description": "Discover image references for one local session and optionally its children; return a filtered metadata page, not image bytes. Dates use this computer's local timezone.",
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sessionId"
+            ],
+            "properties": {
+              "sessionId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "includeChildren": {
+                "type": "boolean"
+              },
+              "includeArchived": {
+                "type": "boolean"
+              },
+              "filename": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "source": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "",
+                      "uploaded",
+                      "generated",
+                      "tool",
+                      "unknown"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "uploaded",
+                        "generated",
+                        "tool",
+                        "unknown"
+                      ]
+                    },
+                    "uniqueItems": true,
+                    "maxItems": 4
+                  }
+                ]
+              },
+              "from": {
+                "type": "string",
+                "maxLength": 10
+              },
+              "to": {
+                "type": "string",
+                "maxLength": 10
+              },
+              "sort": {
+                "enum": [
+                  "timestamp",
+                  "name",
+                  "size"
+                ]
+              },
+              "order": {
+                "enum": [
+                  "asc",
+                  "desc"
+                ]
+              },
+              "group": {
+                "enum": [
+                  "day",
+                  "source",
+                  "none"
+                ]
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 120
+              }
+            }
+          }
+        },
+        {
+          "name": "get_image",
+          "description": "Read metadata for an image ID previously returned by query_images; does not return image bytes.",
+          "inputSchema": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
+        }
+      ],
+      "icon": "icon.png"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import { CanvasError, createCanvas, joinSession } from "@github/copilot-sdk/extension";
-import { actions, createStore, openSchema, TrackerError } from "./store.mjs";
+import manifest from "./extension.json" with { type: "json" };
+import { createStore, TrackerError } from "./store.mjs";
 import { startServer } from "./server.mjs";
 
 let store;
@@ -16,13 +17,11 @@ async function respond(run) {
     }
 }
 
+const [declaration] = manifest.canvases;
 const canvas = createCanvas({
-    id: "work-tracker",
-    displayName: "Tracker",
-    description: "Open, create, and update named work trackers shared across your local Copilot chats.",
-    inputSchema: openSchema,
-    actions: Object.entries(actions).map(([name, [description, inputSchema]]) => ({
-        name, description, inputSchema,
+    ...declaration,
+    actions: declaration.actions.map(({ name, ...action }) => ({
+        name, ...action,
         handler: ({ input, sessionId }) => respond(() => getStore().run(name, input ?? {}, sessionId)),
     })),
     open: ({ instanceId, input, sessionId }) => respond(async () => {
@@ -48,5 +47,4 @@ const canvas = createCanvas({
     },
 });
 
-canvas.declaration.icon = "icon.png";
 await joinSession({ canvases: [canvas] });

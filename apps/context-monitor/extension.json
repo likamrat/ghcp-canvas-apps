@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "initialization": "module",
+  "canvases": [
+    {
+      "id": "context-monitor",
+      "displayName": "Context Monitor",
+      "description": "See Copilot app sessions, nested children, models, and context usage in one read-only view.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "actions": [
+        {
+          "name": "snapshot",
+          "description": "Read current local app session metadata and context telemetry, including archived sessions.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "get_settings",
+          "description": "Read saved warning and high-usage levels, built-in defaults, and the current settings version.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "set_thresholds",
+          "description": "Save user-requested warning and high-usage percentages using the latest settings version. Use the defaults from get_settings to reset.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "watch": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "high": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "watch",
+              "high",
+              "version"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "icon": "icon.png"
+    }
+  ]
+}

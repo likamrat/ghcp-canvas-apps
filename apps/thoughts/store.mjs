@@ -3,35 +3,9 @@ import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
+import manifest from "./extension.json" with { type: "json" };
 
-const textSchema = { type: "string", minLength: 1, maxLength: 4000 };
-export const actionSchemas = {
-    list: { type: "object", properties: {}, additionalProperties: false },
-    add: {
-        type: "object", properties: { text: textSchema },
-        required: ["text"], additionalProperties: false,
-    },
-    update: {
-        type: "object",
-        properties: {
-            id: { type: "string", minLength: 1 },
-            version: { type: "integer", minimum: 1 },
-            text: textSchema, done: { type: "boolean" },
-        },
-        required: ["id", "version"],
-        anyOf: [{ required: ["text"] }, { required: ["done"] }],
-        additionalProperties: false,
-    },
-    delete: {
-        type: "object",
-        properties: {
-            id: { type: "string", minLength: 1 },
-            version: { type: "integer", minimum: 1 },
-        },
-        required: ["id", "version"],
-        additionalProperties: false,
-    },
-};
+const actionSchemas = new Map(manifest.canvases[0].actions.map(({ name, inputSchema }) => [name, inputSchema]));
 
 function fail(code, message) {
     throw Object.assign(new Error(message), { code });
@@ -72,7 +46,7 @@ export function createStore(path = join(
             if (!input || typeof input !== "object" || Array.isArray(input)) {
                 fail("invalid_input", "Expected an object.");
             }
-            const schema = actionSchemas[name];
+            const schema = actionSchemas.get(name);
             if (!schema) fail("unknown_action", "Unknown Thoughts action.");
             if (Object.keys(input).some((key) => !(key in schema.properties))) {
                 fail("invalid_input", "Unexpected input field.");

@@ -12,9 +12,13 @@ These Canvas apps open beside your chats in the GitHub Copilot app. Each install
 
 Each app's README has screenshots, a copy-ready install prompt, and instructions for using it.
 
+On Copilot versions that support request-driven extensions, the apps appear in the Canvas picker without starting in every chat or worker. A provider starts when its canvas is opened, including when Copilot restores an already-open panel. Copilot can still ask for approval when it needs to start the provider. Existing personal installs must be updated separately; changes to `main` don't update those copies.
+
 ## Development
 
 Use Node 24 or later. Run `node --test` from the repository root.
+
+Keep each app's `extension.json` in sync with its discovery copy under `.github/extensions/`. The extension uses the app copy to register the same canvas and actions at runtime.
 
 Keep `branding.css` and `ui-icons.svg` identical across app folders. The tests check both files. To check controls in the browser for Artifacts, Context Monitor, Screenshots, or Thoughts, run `tests/canvas-ui.browser.mjs` through Playwright's run-code tool on the local app fixture.
 
