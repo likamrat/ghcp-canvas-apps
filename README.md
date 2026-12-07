@@ -12,7 +12,7 @@ These Canvas apps open beside your chats in the GitHub Copilot app. Each install
 
 Each app's README has screenshots, a copy-ready install prompt, and instructions for using it.
 
-On Copilot versions that support request-driven extensions, the apps appear in the Canvas picker without starting in every chat or worker. A provider starts when its canvas is opened, including when Copilot restores an already-open panel. Copilot can still ask for approval when it needs to start the provider. Existing personal installs must be updated separately; changes to `main` don't update those copies.
+On Copilot versions that support on-demand extensions, the Canvas picker lists the apps without starting them. Copilot starts an app when you open it or when it restores an open panel. It may ask for approval at that point. To update a personal installation, follow the app's install instructions again.
 
 ## Development
 

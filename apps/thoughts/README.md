@@ -12,10 +12,10 @@ Paste this into a GitHub Copilot app chat:
 Install or update Thoughts as a persistent personal canvas extension from:
 https://github.com/likamrat/ghcp-canvas-apps/tree/main/apps/thoughts
 
-Use thoughts as the installation name and preserve saved thoughts.
-If the old idea-inbox extension is installed, retire its entry point so only
-Thoughts appears. Keep its artifacts folder: Thoughts still reads that database.
-Reload extensions, verify Thoughts appears in Canvas apps, and open it.
+Use thoughts as the installation name. If an older idea-inbox installation
+exists, keep its artifacts folder and retire the old extension entry point
+after the new install is in place. Thoughts reads the existing database there.
+Reload extensions. Check that Thoughts appears once in Canvas apps, then open it.
 ```
 
 ## Use
